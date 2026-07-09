@@ -1,0 +1,29 @@
+name: CraftedAdminShop
+version: '${project.version}'
+author: SamsSide
+main: net.samsside.craftedadminshop.CraftedAdminShop
+api-version: '1.21'
+description: Console-driven admin shop backend, triggered by DeluxeMenus.
+
+# All three are optional. The plugin enables and runs without any of them:
+#   Vault          - required for any buy/sell to succeed (otherwise: economy-unavailable)
+#   PlaceholderAPI - optional, only used to expose price/amount/name placeholders
+#   ItemsAdder     - optional, only used for shop entries whose item is a namespace:id
+softdepend: [Vault, PlaceholderAPI, ItemsAdder]
+
+commands:
+  craftedadminshop:
+    description: Root command for CraftedAdminShop. Intended to be fired from console by DeluxeMenus.
+    aliases: [cas]
+    usage: /craftedadminshop <buy|sell|reload>
+
+permissions:
+  craftedadminshop.buy:
+    description: Allows running '/craftedadminshop buy <entryId> <playerName>'.
+    default: op
+  craftedadminshop.sell:
+    description: Allows running '/craftedadminshop sell <entryId> <playerName>'.
+    default: op
+  craftedadminshop.reload:
+    description: Allows running '/craftedadminshop reload'.
+    default: op

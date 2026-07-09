@@ -1,0 +1,115 @@
+# ============================================================================
+#  CraftedAdminShop - config.yml
+#  ---------------------------------------------------------------------------
+#  This plugin is a BACKEND. It has no player-facing buy/sell commands.
+#  A DeluxeMenus GUI (which you configure separately) fires console commands:
+#
+#      craftedadminshop buy  <entryId> %player_name%
+#      craftedadminshop sell <entryId> %player_name%
+#
+#  This plugin then looks up <entryId> below and performs the transaction,
+#  enforcing the player's balance (via Vault) and inventory space.
+#
+#  On every startup this file is auto-merged with the version bundled in the
+#  jar: brand-new keys are added, and every value and comment you have written
+#  is preserved. Your 'shop-entries' section is never touched by the merge, so
+#  entries you delete stay deleted and entries you add stay added.
+# ============================================================================
+
+# Internal schema version. Do not edit by hand - the plugin maintains it.
+config-version: 1
+
+settings:
+  # Used purely for message formatting, via the %currency% placeholder in
+  # messages.yml. The singular form is used when a price is exactly 1.
+  currency-name-singular: "diamond"
+  currency-name-plural: "diamonds"
+
+  # When true, every completed buy and sell is written to the console:
+  # who bought/sold, which entry ID, the quantity, and the price.
+  log-transactions: true
+
+# ============================================================================
+#  SHOP ENTRIES
+#  ---------------------------------------------------------------------------
+#  Each key under 'shop-entries' is an ENTRY ID. That ID is what you pass to
+#  the console command, and it is matched CASE-INSENSITIVELY ("Diamonds20" and
+#  "diamonds20" are the same entry). Two entries whose IDs differ only by case
+#  are a conflict; the second one is skipped with a warning.
+#
+#  Per-entry keys:
+#
+#    item          REQUIRED. What this bundle buys/sells. Two accepted forms:
+#
+#                    * A vanilla Bukkit Material name, e.g. DIAMOND,
+#                      GOLDEN_CARROT, NETHERITE_INGOT.
+#
+#                    * An ItemsAdder namespaced ID, e.g. craftedsurvival:ruby.
+#
+#                  DETECTION RULE: if the value contains a ':' it is treated as
+#                  an ItemsAdder ID; otherwise it is parsed as a Material.
+#                  This is the ONLY key that differs between vanilla and custom
+#                  items - amount and prices behave identically for both.
+#
+#                  ItemsAdder entries require ItemsAdder to be installed. If it
+#                  is not, the entry is inactive and any attempt to use it is
+#                  rejected with the 'item-unavailable' message. It never falls
+#                  back to the base material.
+#
+#    amount        REQUIRED. Whole number, 1 or greater. The fixed bundle size
+#                  bought or sold per transaction. There is no quantity
+#                  argument on the command - the bundle is always this size.
+#
+#    buy-price     OPTIONAL. A number, 0 or greater. What the player pays to
+#                  buy one bundle. OMIT this key to make the entry SELL-ONLY;
+#                  a 'buy' against it is then rejected with 'entry-not-buyable'.
+#
+#    sell-price    OPTIONAL. A number, 0 or greater. What the player is paid
+#                  for selling one bundle. OMIT this key to make the entry
+#                  BUY-ONLY; a 'sell' is rejected with 'entry-not-sellable'.
+#
+#                  At least one of buy-price / sell-price must be present.
+#
+#    display-name  OPTIONAL. Friendly name used by messages (%item%) and by the
+#                  %craftedadminshop_name_<entryId>% placeholder. Defaults to a
+#                  title-cased material name ("Golden Carrot"), or to the
+#                  ItemsAdder display name for custom items.
+#
+#  Entries that fail validation (amount below 1, negative or non-numeric price,
+#  no prices at all, unknown material, malformed namespace:id) are SKIPPED with
+#  a console warning. The rest of the file still loads and the plugin enables.
+#
+#  SELLING IS STRICT. A vanilla entry only accepts plain, unmodified stacks of
+#  that material: no custom name, no lore, no enchantments, no attribute
+#  modifiers, no custom model data, undamaged, and not an ItemsAdder item that
+#  merely uses the same base material. An ItemsAdder entry matches purely on the
+#  namespaced ID. Neither can ever consume the other's items.
+# ============================================================================
+shop-entries:
+
+  # A vanilla entry that can be both bought and sold.
+  diamonds20:
+    item: DIAMOND
+    amount: 20
+    buy-price: 500
+    sell-price: 250
+    display-name: "20 Diamonds"
+
+  # Another vanilla entry, cheaper on both sides.
+  goldencarrots20:
+    item: GOLDEN_CARROT
+    amount: 20
+    buy-price: 100
+    sell-price: 40
+    display-name: "20 Golden Carrots"
+
+  # An ItemsAdder entry. Left commented out because it only loads if ItemsAdder
+  # is installed AND the item 'craftedsurvival:ruby' exists in its registry.
+  # Uncomment it once that item is present, then run /cas reload.
+  #
+  # rubies5:
+  #   item: craftedsurvival:ruby
+  #   amount: 5
+  #   buy-price: 1000
+  #   sell-price: 450
+  #   display-name: "5 Rubies"

@@ -1,0 +1,119 @@
+# ============================================================================
+#  CraftedAdminShop - messages.yml
+#  ---------------------------------------------------------------------------
+#  Every player-visible and operator-visible string lives here. Nothing is
+#  hard-coded in the plugin.
+#
+#  FORMATTING
+#  Two formats are supported, and you can mix them in the same line:
+#
+#    * MiniMessage      <red>text</red>  <#ff8800>hex</#ff8800>  <bold>...</bold>
+#    * Legacy codes     &c text   &lbold   &#ff8800 hex   §a also works
+#
+#  Legacy codes are converted to MiniMessage before rendering, so a line like
+#  "&cCost: <gold>%price%</gold>" behaves exactly as you would expect.
+#
+#  To render a literal '<' (so MiniMessage does not read it as a tag), escape
+#  it as \< - that is what the usage-* lines below do.
+#
+#  Setting any message to an empty string ("") suppresses it entirely.
+#
+#  This file is auto-merged on startup: new keys from a plugin update are
+#  added, and every value you have edited is preserved. It is reloaded by
+#  /craftedadminshop reload.
+# ============================================================================
+
+# Internal schema version. Do not edit by hand - the plugin maintains it.
+config-version: 1
+
+# Prepended to every message below (but never to itself).
+prefix: "<dark_gray>[<aqua>AdminShop</aqua><dark_gray>]</dark_gray> "
+
+# --- Success -----------------------------------------------------------------
+
+# Sent to the buyer after a completed purchase.
+# Placeholders: %amount% %item% %price% %new_balance% %currency% %id% %player%
+buy-success: "<green>Purchased <white>%amount%x %item%</white> for <gold>%price% %currency%</gold>. Balance: <gold>%new_balance%</gold>"
+
+# Sent to the seller after a completed sale.
+# Placeholders: %amount% %item% %price% %new_balance% %currency% %id% %player%
+sell-success: "<green>Sold <white>%amount%x %item%</white> for <gold>%price% %currency%</gold>. Balance: <gold>%new_balance%</gold>"
+
+# --- Buy rejections ----------------------------------------------------------
+
+# Buy rejected: the player cannot afford the bundle. Nothing was charged.
+# Placeholders: %item% %price% %balance% %shortfall% %currency% %amount% %id% %player%
+insufficient-funds: "<red>You cannot afford <white>%item%</white>. It costs <gold>%price%</gold> but you only have <gold>%balance%</gold> - you are <gold>%shortfall%</gold> %currency% short."
+
+# Buy rejected: the player cannot hold the whole bundle. Nothing was charged
+# and nothing was given; partial bundles are never handed out.
+# Placeholders: %item% %amount% %id% %player%
+inventory-full: "<red>You need enough free space for <white>%amount%x %item%</white> before you can buy it.</red>"
+
+# --- Sell rejections ---------------------------------------------------------
+
+# Sell rejected: the player does not hold the full bundle. Nothing was removed.
+# Placeholders: %item% %amount% %has% %id% %player%
+not-enough-items: "<red>You need <white>%amount%x %item%</white> to sell, but you only have <white>%has%</white>.</red>"
+
+# --- Entry problems ----------------------------------------------------------
+
+# The entry exists but has no buy-price configured.
+# Placeholders: %id% %item% %player%
+entry-not-buyable: "<red><white>%item%</white> is not for sale.</red>"
+
+# The entry exists but has no sell-price configured.
+# Placeholders: %id% %item% %player%
+entry-not-sellable: "<red><white>%item%</white> cannot be sold here.</red>"
+
+# The entry ID in the command does not exist, or it failed validation on load.
+# Placeholders: %id% %player%
+unknown-entry: "<red>Unknown shop entry <white>%id%</white>.</red>"
+
+# The entry's item cannot be resolved right now. This is the ItemsAdder case:
+# ItemsAdder is missing, still loading, or the custom item has been removed.
+# Placeholders: %item% %id% %player%
+item-unavailable: "<red><white>%item%</white> is temporarily unavailable (item <white>%id%</white> is not loaded).</red>"
+
+# --- Runtime problems --------------------------------------------------------
+
+# The console command named a player who is offline or does not exist.
+# Placeholders: %player%
+player-not-found: "<red>Player <white>%player%</white> is not online.</red>"
+
+# Vault, or the economy provider behind it, is missing or failed mid-transaction.
+# No items and no money changed hands.
+# Placeholders: %player% %id%
+economy-unavailable: "<red>The economy is unavailable right now. Please try again shortly.</red>"
+
+# A second transaction was fired for a player while their first was still
+# running (for example, rapid double-clicking in the GUI). The second is
+# rejected rather than allowed to interleave.
+# Placeholders: %player%
+transaction-in-progress: "<red>Please wait for your current transaction to finish.</red>"
+
+# --- Command feedback --------------------------------------------------------
+
+# Placeholders: %entries%
+reload-success: "<green>Reloaded. <white>%entries%</white> shop entries are active.</green>"
+
+# Placeholders: %error%
+reload-failed: "<red>Reload failed: <white>%error%</white>. See the console for details.</red>"
+
+no-permission: "<red>You do not have permission to do that.</red>"
+
+# Reserved: shown if a command that requires player context is run by the
+# console. No current sub-command requires player context.
+player-only: "<red>That command can only be run by a player.</red>"
+
+usage-root: "<gray>Usage: /craftedadminshop \\<buy|sell|reload></gray>"
+usage-buy: "<gray>Usage: /craftedadminshop buy \\<entryId> \\<playerName></gray>"
+usage-sell: "<gray>Usage: /craftedadminshop sell \\<entryId> \\<playerName></gray>"
+usage-reload: "<gray>Usage: /craftedadminshop reload</gray>"
+
+# --- PlaceholderAPI ----------------------------------------------------------
+
+# Returned by %craftedadminshop_*% when the entry is unknown, or when the
+# requested side (buy/sell) has no price configured. Keep this plain text -
+# PlaceholderAPI consumers such as DeluxeMenus expect a raw string here.
+placeholder-na: "N/A"
