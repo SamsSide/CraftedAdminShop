@@ -45,7 +45,7 @@ public final class AdminShopCommand implements CommandExecutor, TabCompleter {
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "buy" -> handleTrade(sender, args, true);
             case "sell" -> handleTrade(sender, args, false);
-            case "reload" -> handleReload(sender);
+            case "reload" -> handleReload(sender, args);
             default -> sendRootResponse(sender);
         }
         return true;
@@ -87,9 +87,13 @@ public final class AdminShopCommand implements CommandExecutor, TabCompleter {
         });
     }
 
-    private void handleReload(CommandSender sender) {
+    private void handleReload(CommandSender sender, String[] args) {
         if (!sender.hasPermission(Permissions.RELOAD)) {
             plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        if (args.length != 1) {
+            plugin.messages().send(sender, "usage-reload");
             return;
         }
         runOnMainThread(() -> {
