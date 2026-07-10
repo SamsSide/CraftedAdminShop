@@ -49,7 +49,7 @@ public final class CraftedAdminShop extends JavaPlugin {
     private TransactionService transactions;
 
     private EconomyProvider economy = new NoEconomyProvider();
-    private Settings settings = new Settings("diamond", "diamonds", true);
+    private Settings settings = new Settings("diamond", "diamonds", true, null);
     private ShopRegistry registry = ShopRegistry.empty();
 
     /** Held as a Runnable so no PlaceholderAPI type appears in a field of this class. */
@@ -116,7 +116,7 @@ public final class CraftedAdminShop extends JavaPlugin {
         reloadConfig();
         logMerge(messages.load());
 
-        Settings loadedSettings = Settings.from(getConfig());
+        Settings loadedSettings = Settings.from(getConfig(), getLogger());
         ShopEntryLoader.LoadResult result = ShopEntryLoader.load(getConfig(), itemsAdder, getLogger());
 
         this.settings = loadedSettings;

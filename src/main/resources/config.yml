@@ -29,6 +29,15 @@ settings:
   # who bought/sold, which entry ID, the quantity, and the price.
   log-transactions: true
 
+  # Sound played to a player when their buy OR sell succeeds. Use a vanilla
+  # sound name in the underscore form (e.g. ENTITY_PLAYER_LEVELUP,
+  # BLOCK_NOTE_BLOCK_PLING, ENTITY_EXPERIENCE_ORB_PICKUP). The dotted form
+  # (entity.player.levelup) and a "minecraft:" prefix are also accepted.
+  # Set to "" (empty) to disable the sound entirely. Volume and pitch are
+  # fixed at 1.0, and only the player who transacted hears it. An unknown
+  # name disables the sound and logs a warning on startup/reload.
+  sound-on-success: ENTITY_PLAYER_LEVELUP
+
 # ============================================================================
 #  SHOP ENTRIES
 #  ---------------------------------------------------------------------------

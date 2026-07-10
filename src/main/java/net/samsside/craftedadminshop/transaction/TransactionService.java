@@ -7,6 +7,8 @@ import net.samsside.craftedadminshop.shop.ItemService;
 import net.samsside.craftedadminshop.shop.ShopEntry;
 import net.samsside.craftedadminshop.util.Numbers;
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -151,6 +153,7 @@ public final class TransactionService {
                 "currency", plugin.settings().currencyFor(price),
                 "player", target.getName());
         logTransaction("BUY", target, entry, amount, price);
+        playSuccessSound(target);
     }
 
     private void doSell(CommandSender sender, Player target, String entryId) {
@@ -218,6 +221,19 @@ public final class TransactionService {
                 "currency", plugin.settings().currencyFor(price),
                 "player", target.getName());
         logTransaction("SELL", target, entry, amount, price);
+        playSuccessSound(target);
+    }
+
+    /**
+     * Plays the configured success chime to the transacting player only. Nearby players do not hear it.
+     * Does nothing when the sound is disabled (blank config) or the configured name was unresolvable.
+     */
+    private void playSuccessSound(Player target) {
+        Sound sound = plugin.settings().successSound();
+        if (sound == null) {
+            return;
+        }
+        target.playSound(target.getLocation(), sound, SoundCategory.MASTER, 1.0F, 1.0F);
     }
 
     /** Exact match only: a prefix match could route a transaction to the wrong player. */

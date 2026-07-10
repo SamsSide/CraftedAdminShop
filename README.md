@@ -93,6 +93,13 @@ settings:
   # Log every completed buy and sell to console: who, entry ID, quantity, price.
   log-transactions: true
 
+  # Sound played to the player when their buy OR sell succeeds. Accepts the
+  # vanilla underscore form (ENTITY_PLAYER_LEVELUP), the dotted key form
+  # (entity.player.levelup), or a "minecraft:" prefix. Set to "" to disable.
+  # Volume and pitch are fixed at 1.0; only the transacting player hears it.
+  # An unknown name disables the sound and logs a warning on startup/reload.
+  sound-on-success: ENTITY_PLAYER_LEVELUP
+
 shop-entries:
   diamonds20:
     item: DIAMOND
