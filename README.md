@@ -11,9 +11,28 @@ their inventory, and either completes the transaction or rejects it with a confi
 DeluxeMenus is only the button. This plugin is the part that cannot be lied to.
 
 - **Author:** SamsSide
-- **Version:** 1.0.0
-- **Requires:** Paper 1.21.11, Java 21
-- **Optional:** Vault (required for any transaction to succeed), PlaceholderAPI, ItemsAdder
+- **Version:** 1.0.1
+- **Licence:** MIT
+
+## Requirements
+
+- **Server:** Paper (or a Paper fork) for Minecraft 1.21.11. Built against `paper-api 1.21.11`,
+  `api-version: '1.21'`.
+- **Java:** 21 or newer.
+- **Vault** plus an economy plugin that registers with it. Vault is a soft dependency, so the plugin
+  enables without it, but every buy and sell is then rejected with `economy-unavailable`.
+- **Optional:** [DeluxeMenus](https://www.spigotmc.org/resources/deluxemenus.11734/) (or anything else
+  that can run console commands) as the front end, PlaceholderAPI for the price placeholders, and
+  ItemsAdder for custom-item entries.
+
+## Installation
+
+1. Download `CraftedAdminShop-<version>.jar` from the
+   [Releases](https://github.com/SamsSide/CraftedAdminShop/releases) page.
+2. Put it in your server's `plugins/` folder, next to Vault and your economy plugin.
+3. Restart the server. `plugins/CraftedAdminShop/config.yml` and `messages.yml` are created.
+4. Add your shop entries to `config.yml`, wire your DeluxeMenus items to the console commands below,
+   then run `/cas reload`.
 
 ---
 
@@ -317,11 +336,18 @@ it are isolated behind a wrapper that is loaded only once ItemsAdder is confirme
 
 ---
 
-## Building
+## Building from source
+
+Needs JDK 21 or newer and Maven.
 
 ```bash
-mvn clean package
+mvn -B package
 ```
 
-Produces `target/CraftedAdminShop-1.0.0.jar`. Vault, PlaceholderAPI and ItemsAdder are all `provided`
-scope; none are bundled.
+Produces `target/CraftedAdminShop-<version>.jar`. Vault, PlaceholderAPI and ItemsAdder are all
+`provided` scope; none are bundled. The ItemsAdder API comes from JitPack
+(`com.github.LoneDev6:api-itemsadder`).
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
