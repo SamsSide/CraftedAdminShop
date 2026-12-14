@@ -59,8 +59,8 @@ purchase:
   limit-player: "<prefix><red>You can't buy <white><item></white> again <period>. It resets <reset>."
   # <item>, <limit>
   limit-player-total: "<prefix><red>You can only buy <white><item></white> <limit> times."
-  # <item>, <period>
-  sold-out: "<prefix><red><white><item></white> is sold out <period>."
+  # <item>, <period> (today / this week / this month, or nothing when it is sold out for good)
+  sold-out: "<prefix><red><white><item></white> is sold out <period>"
   # <slots>
   inventory-full: "<prefix><red>Make room for <white><slots></white> more items, then try again."
   busy: "<prefix><gray>Still finishing your last purchase."
