@@ -18,6 +18,9 @@ public final class ItemCurrency {
     /** {@code PlayerInventory}'s off-hand slot index: always drawn from last. */
     public static final int OFFHAND_SLOT = 40;
 
+    /** The last {@code PlayerInventory} storage slot (hotbar 0–8, main 9–35); 36–39 are armour. */
+    public static final int LAST_STORAGE_SLOT = 35;
+
     /** Take {@code amount} units from {@code slot}. */
     public record Take(int slot, int amount) {
     }
@@ -61,6 +64,11 @@ public final class ItemCurrency {
         return Optional.of(List.copyOf(takes));
     }
 
+    /** Storage (0–35) or the off-hand (40): the only slots that ever pay, whatever a view's flag says. */
+    static boolean payableSlot(int slot) {
+        return (slot >= 0 && slot <= LAST_STORAGE_SLOT) || slot == OFFHAND_SLOT;
+    }
+
     /** Matching, positive, storage/off-hand views; a slot seen twice counts once (the first view wins). */
     private static List<StackView> eligible(List<StackView> views) {
         List<StackView> out = new ArrayList<>();
@@ -69,7 +77,8 @@ public final class ItemCurrency {
         }
         Set<Integer> seen = new HashSet<>();
         for (StackView view : views) {
-            if (view == null || !view.matches() || !view.storageOrOffhand() || view.amount() <= 0) {
+            if (view == null || !view.matches() || !view.storageOrOffhand() || !payableSlot(view.slot())
+                    || view.amount() <= 0) {
                 continue;
             }
             if (seen.add(view.slot())) {

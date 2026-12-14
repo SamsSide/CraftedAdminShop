@@ -83,4 +83,18 @@ class ItemCurrencyTest {
         assertTrue(ItemCurrency.plan(java.util.Arrays.asList(null, currency(1, 4)), 4).isPresent(),
                 "a null view is skipped");
     }
+
+    @Test
+    void slotsOutsideStorageAndOffhandNeverCountEvenWhenFlagged() {
+        List<StackView> inv = List.of(
+                currency(36, 64),                     // boots, wrongly flagged as storage
+                currency(39, 64),                     // helmet, wrongly flagged
+                currency(41, 64),                     // beyond the player inventory
+                currency(-1, 64),                     // nonsense slot
+                currency(35, 2),                      // last storage slot: counts
+                currency(ItemCurrency.OFFHAND_SLOT, 3));
+        assertEquals(5, ItemCurrency.count(inv));
+        assertEquals(Optional.of(List.of(take(35, 2), take(ItemCurrency.OFFHAND_SLOT, 3))), ItemCurrency.plan(inv, 5));
+        assertEquals(Optional.empty(), ItemCurrency.plan(inv, 6), "armour stacks are never planned");
+    }
 }
