@@ -40,6 +40,7 @@ unknown-currency: "<prefix><red>There is no currency called <yellow><currency></
 invalid-number: "<prefix><red><input> is not a whole number."
 reloaded: "<prefix><green>Reloaded config, messages, menus and shops."
 reload-failed: "<prefix><red>Reload failed. Check the console; the previous config was kept."
+command-failed: '<prefix><red>That didn''t work: the database didn''t answer. Check the console before you try again.'
 
 reload:
   # <shop>, <reason>
@@ -59,8 +60,8 @@ purchase:
   limit-player: "<prefix><red>You can't buy <white><item></white> again <period>. It resets <reset>."
   # <item>, <limit>
   limit-player-total: "<prefix><red>You can only buy <white><item></white> <limit> times."
-  # <item>, <period> (today / this week / this month, or nothing when it is sold out for good)
-  sold-out: "<prefix><red><white><item></white> is sold out <period>"
+  # <item>, <period>
+  sold-out: "<prefix><red><white><item></white> is sold out <period>."
   # <slots>
   inventory-full: "<prefix><red>Make room for <white><slots></white> more items, then try again."
   busy: "<prefix><gray>Still finishing your last purchase."
@@ -81,7 +82,7 @@ period:
   day: "today"
   week: "this week"
   month: "this month"
-  total: ""
+  total: "for good"
 
 reset:
   # <time> = a short length of time such as 2h 15m or 3d 4h

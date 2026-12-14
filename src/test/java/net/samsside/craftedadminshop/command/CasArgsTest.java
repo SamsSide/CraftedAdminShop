@@ -101,33 +101,39 @@ class CasArgsTest {
         final List<String> calls = new ArrayList<>();
         long balance = 50;
         int total = 0;
+        boolean failing = false;
+
+        private <T> CompletableFuture<T> answer(T value) {
+            return failing ? CompletableFuture.failedFuture(new IllegalStateException("db down"))
+                    : CompletableFuture.completedFuture(value);
+        }
 
         @Override
         public CompletableFuture<List<PurchaseRow>> history(UUID player, int page, int size) {
             calls.add("history " + page);
-            return CompletableFuture.completedFuture(List.of(row(1)));
+            return answer(List.of(row(1)));
         }
 
         @Override
         public CompletableFuture<Integer> count(UUID player) {
-            return CompletableFuture.completedFuture(total);
+            return answer(total);
         }
 
         @Override
         public CompletableFuture<List<PurchaseRow>> inReview(int page) {
             calls.add("inReview " + page);
-            return CompletableFuture.completedFuture(List.of(row(7)));
+            return answer(List.of(row(7)));
         }
 
         @Override
         public CompletableFuture<Integer> reviewCount() {
-            return CompletableFuture.completedFuture(total);
+            return answer(total);
         }
 
         @Override
         public CompletableFuture<Integer> resetLimits(UUID player, String shop, String entry) {
             calls.add("resetLimits " + shop + "/" + entry);
-            return CompletableFuture.completedFuture(3);
+            return answer(3);
         }
 
         @Override
@@ -147,7 +153,7 @@ class CasArgsTest {
         @Override
         public CompletableFuture<Long> balance(String currency, UUID player) {
             calls.add("balance " + currency);
-            return CompletableFuture.completedFuture(balance);
+            return answer(balance);
         }
 
         @Override
@@ -166,14 +172,14 @@ class CasArgsTest {
                                               String actor) {
             calls.add("credit " + amount);
             balance += amount;
-            return CompletableFuture.completedFuture(balance);
+            return answer(balance);
         }
 
         @Override
         public CompletableFuture<Long> set(String currency, UUID player, long amount, String reason, String actor) {
             calls.add("set " + amount);
             balance = amount;
-            return CompletableFuture.completedFuture(balance);
+            return answer(balance);
         }
     }
 
@@ -583,6 +589,21 @@ class CasArgsTest {
         FakeCaller noEntry = console();
         run(noEntry, "limits", "reset", "steve", "shop", "axe");
         assertEquals(List.of("unknown-entry"), noEntry.sent);
+    }
+
+    @Test
+    void aDatabaseFailureTellsStaff() {
+        store.failing = true;
+        store.total = 5;
+        List<List<String>> lines = List.of(List.of("history", "steve"), List.of("review"),
+                List.of("currency", "balance", "steve", "points"), List.of("currency", "give", "steve", "points", "5"),
+                List.of("limits", "reset", "steve", "shop", "sword"));
+        for (List<String> line : lines) {
+            FakeCaller caller = console();
+            run(caller, line);
+            assertEquals(List.of("command-failed"), caller.sent, String.join(" ", line));
+        }
+        assertTrue(hooks.isEmpty());
     }
 
     @Test

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.samsside.craftedadminshop.config.Messages;
 import net.samsside.craftedadminshop.integration.BedrockCheck;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.function.Supplier;
@@ -29,7 +30,7 @@ final class BukkitCaller implements Caller {
 
     @Override
     public boolean isConsole() {
-        return !(sender instanceof Player);
+        return sender instanceof ConsoleCommandSender;
     }
 
     @Override

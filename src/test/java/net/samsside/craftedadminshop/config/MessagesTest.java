@@ -75,7 +75,7 @@ class MessagesTest {
         Set<String> keys = Set.of(
                 "prefix", "no-permission", "player-only", "usage", "unknown-subcommand", "player-not-online",
                 "unknown-shop", "unknown-entry", "unknown-currency", "invalid-number", "reloaded", "reload-failed",
-                "reload.shop-failed",
+                "reload.shop-failed", "command-failed",
                 "purchase.success", "purchase.balance", "purchase.not-enough", "purchase.owned",
                 "purchase.limit-player", "purchase.limit-player-total", "purchase.sold-out",
                 "purchase.inventory-full", "purchase.busy", "purchase.locked", "purchase.changed",

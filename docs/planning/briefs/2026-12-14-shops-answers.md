@@ -58,3 +58,19 @@ The standing UI rules apply (global CLAUDE.md): money is aqua + the Figma glyph 
 Bedrock sees the **same Figma icons** (diamond, shards, tokens): the Bedrock pack is being rebuilt to carry the
 ItemsAdder glyphs. The glyph goes to everyone; a config safety switch (off by default, `bedrock.unicode-fallback`)
 swaps in the Unicode fallback (♦ etc.) for Floodgate viewers only. The global CLAUDE.md UI rules match.
+
+## Rule update (Sam, 14 Dec, during the build)
+
+Centre only button/option rows and small fixed sets (nav rows, confirm rows, category pickers). Lists of items that
+come and go (shop stock pages, furniture/plushie items in a category, cosmetics in the shop, purchase history) are
+**not** centred: they fill from the top-left, row by row, with a short last row left-aligned.
+
+## Rule update (Sam, 14 Dec, during the build): menu sounds
+
+Every menu plays the shared vanilla sound set from `~/.claude/CLAUDE.md` (UI rules → "Every menu makes sounds"): open
+`item.book.page_turn` 0.6/1.0, click `ui.button.click` 0.4/1.0, back/close `ui.button.click` 0.4/0.8, page
+`item.book.page_turn` 0.6/1.3, success `entity.experience_orb.pickup` 0.7/1.2, big reward `entity.player.levelup`
+0.7/1.0, error `block.note_block.bass` 0.8/0.6, toggle `block.note_block.pling` 0.6/1.6 on, 0.8 off, confirm prompt
+`block.note_block.chime` 0.6/1.0. One sound per click (the result sound replaces the click sound), none on filler; an
+NPC open plays only the open sound. Configurable in config.yml `sounds:` (`enabled` + sound/volume/pitch per event).
+In the shop: success on a buy, error on not enough / owned / limit / locked, chime when the confirm screen opens.

@@ -12,7 +12,7 @@ public interface Caller {
     /** True when the sender holds the node. */
     boolean has(String node);
 
-    /** True for the console and command blocks (anything that is not a player). */
+    /** True for the console sender (an NPC's console command runs as it); players and command blocks are not. */
     boolean isConsole();
 
     /** The sender's name ({@code CONSOLE} for the console); recorded as the staff member on admin actions. */

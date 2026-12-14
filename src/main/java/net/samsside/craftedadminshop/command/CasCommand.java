@@ -268,6 +268,7 @@ public final class CasCommand implements TabExecutor {
         }).whenComplete((listing, error) -> d.main().execute(() -> {
             if (error != null) {
                 d.logger().log(Level.SEVERE, "Could not read the purchase history of " + id, error);
+                c.send("command-failed");
                 return;
             }
             TagResolver player = Placeholder.unparsed("player", name);
@@ -311,6 +312,7 @@ public final class CasCommand implements TabExecutor {
         }).whenComplete((listing, error) -> d.main().execute(() -> {
             if (error != null) {
                 d.logger().log(Level.SEVERE, "Could not read the purchases in review", error);
+                c.send("command-failed");
                 return;
             }
             if (listing.total() == 0) {
@@ -425,19 +427,19 @@ public final class CasCommand implements TabExecutor {
         UUID id = target.get().id();
         String name = target.get().name();
         switch (action) {
-            case "balance" -> finish("read the " + def.id() + " balance of " + id, d.store().balance(def.id(), id),
+            case "balance" -> finish(c, "read the " + def.id() + " balance of " + id, d.store().balance(def.id(), id),
                     balance -> c.send("currency.balance", Placeholder.unparsed("player", name),
                             Placeholder.unparsed("currency", def.name()),
                             Placeholder.component("balance", money(c, def, balance))));
             case "give" -> {
                 long give = amount;
-                finish("give " + give + " " + def.id() + " to " + id,
+                finish(c, "give " + give + " " + def.id() + " to " + id,
                         d.store().credit(def.id(), id, give, "admin give", c.name()),
                         balance -> changed(c, def, id, name, give, balance));
             }
             case "take" -> {
                 long take = amount;
-                finish("take " + take + " " + def.id() + " from " + id,
+                finish(c, "take " + take + " " + def.id() + " from " + id,
                         d.store().debit(def.id(), id, take, "admin take", c.name())
                                 .thenCompose(paid -> d.store().balance(def.id(), id)
                                         .thenApply(balance -> new Taken(paid, balance))),
@@ -454,7 +456,7 @@ public final class CasCommand implements TabExecutor {
             }
             default -> {
                 long set = amount;
-                finish("set the " + def.id() + " balance of " + id + " to " + set, d.store().balance(def.id(), id)
+                finish(c, "set the " + def.id() + " balance of " + id + " to " + set, d.store().balance(def.id(), id)
                         .thenCompose(before -> d.store().set(def.id(), id, set, "admin set", c.name())
                                 .thenApply(after -> new long[]{after - before, after})),
                         pair -> changed(c, def, id, name, pair[0], pair[1]));
@@ -474,10 +476,11 @@ public final class CasCommand implements TabExecutor {
     }
 
     /** Waits for a database future, then runs {@code then} on the main thread; a failure is logged. */
-    private <T> void finish(String what, CompletableFuture<T> future, Consumer<T> then) {
+    private <T> void finish(Caller c, String what, CompletableFuture<T> future, Consumer<T> then) {
         future.whenComplete((value, error) -> d.main().execute(() -> {
             if (error != null) {
                 d.logger().log(Level.SEVERE, "Could not " + what, error);
+                c.send("command-failed");
                 return;
             }
             then.accept(value);
@@ -509,11 +512,11 @@ public final class CasCommand implements TabExecutor {
         }
         UUID id = target.get().id();
         String name = target.get().name();
-        finish("reset the limits of " + id + " on " + shopId + "/" + entryId,
+        finish(c, "reset the limits of " + id + " on " + shopId + "/" + entryId,
                 d.store().resetLimits(id, shopId, entryId), count -> {
                     c.send("limits.reset", Placeholder.unparsed("player", name), Placeholder.unparsed("shop", shopId),
                             Placeholder.unparsed("entry", entryId), Placeholder.unparsed("count", count.toString()));
-                    reloadCounts(id);
+                    reloadCounts(c, id);
                 });
     }
 
@@ -522,7 +525,7 @@ public final class CasCommand implements TabExecutor {
      * reads the same flag), so that is reloaded too. {@code now} is taken here on the main thread before the query, as
      * {@code LimitCache} asks. Main thread.
      */
-    private void reloadCounts(UUID player) {
+    private void reloadCounts(Caller c, UUID player) {
         Instant now = d.clock().instant();
         List<EntryKey> playerKeys = new ArrayList<>();
         List<EntryKey> globalKeys = new ArrayList<>();
@@ -549,6 +552,7 @@ public final class CasCommand implements TabExecutor {
             if (error != null) {
                 d.logger().log(Level.SEVERE, "Could not reload the limit counts of " + player
                         + " after a reset; they refresh the next time they join", error);
+                c.send("command-failed");
                 return;
             }
             if (playerCounts != null && d.limits().isReady(player)) {
