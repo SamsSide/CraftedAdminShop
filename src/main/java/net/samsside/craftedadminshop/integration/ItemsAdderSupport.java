@@ -1,9 +1,15 @@
 package net.samsside.craftedadminshop.integration;
 
 import net.samsside.craftedadminshop.integration.itemsadder.ItemsAdderBridgeImpl;
+import net.samsside.craftedadminshop.integration.itemsadder.ItemsAdderReloadListener;
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -19,7 +25,11 @@ public final class ItemsAdderSupport {
     private static final String PLUGIN_NAME = "ItemsAdder";
 
     private final Logger logger;
-    private ItemsAdderBridge bridge;
+    private volatile ItemsAdderBridge bridge;
+    /** Resolved font-image glyphs (and known-missing ones once ItemsAdder is ready); cleared on every IA load. */
+    private final Map<String, Optional<String>> glyphs = new ConcurrentHashMap<>();
+    /** Font images already reported missing, so each is logged once per ItemsAdder load. */
+    private final Set<String> reportedMissing = ConcurrentHashMap.newKeySet();
 
     public ItemsAdderSupport(Logger logger) {
         this.logger = logger;
@@ -65,6 +75,84 @@ public final class ItemsAdderSupport {
 
     public String displayName(String namespacedId) {
         return isPresent() ? call(() -> bridge.displayName(namespacedId), null, "displayName", namespacedId) : null;
+    }
+
+    /** The stack's {@code namespace:id}; empty for a vanilla stack, or always when ItemsAdder is absent. */
+    public Optional<String> customId(ItemStack stack) {
+        if (!isPresent() || stack == null) {
+            return Optional.empty();
+        }
+        return call(() -> bridge.customId(stack), Optional.<String>empty(), "customId", "<stack>");
+    }
+
+    /**
+     * A fresh stack of exactly {@code amount} of the custom item; empty when ItemsAdder is absent, the id is unknown,
+     * or {@code amount} is outside {@code 1..maxStackSize}. Main thread.
+     */
+    public Optional<ItemStack> create(String namespacedId, int amount) {
+        if (!isPresent() || namespacedId == null) {
+            return Optional.empty();
+        }
+        return call(() -> bridge.create(namespacedId, amount), Optional.<ItemStack>empty(), "create", namespacedId);
+    }
+
+    /**
+     * The font image's character(s) for {@code CurrencyFormat}; empty when ItemsAdder is absent or the font image is
+     * unknown, so the caller falls back to the currency's Unicode symbol. An unknown font image is logged once per
+     * ItemsAdder load. Cached until the next ItemsAdder load ({@link #invalidate()}).
+     */
+    public Optional<String> glyph(String fontImageId) {
+        if (fontImageId == null || fontImageId.isBlank() || !isPresent()) {
+            return Optional.empty();
+        }
+        Optional<String> cached = glyphs.get(fontImageId);
+        if (cached != null) {
+            return cached;
+        }
+        Optional<String> found = call(() -> bridge.glyph(fontImageId), Optional.<String>empty(), "glyph", fontImageId);
+        if (found.isPresent()) {
+            glyphs.put(fontImageId, found);
+        } else if (ready()) {
+            // Only a loaded ItemsAdder can say a font image is missing; before that it is just "not loaded yet".
+            glyphs.put(fontImageId, found);
+            if (reportedMissing.add(fontImageId)) {
+                logger.warning("ItemsAdder font image '" + fontImageId + "' not found; amounts in that currency use "
+                        + "its bedrock-symbol instead.");
+            }
+        }
+        return found;
+    }
+
+    /** True once ItemsAdder is present and has loaded its items. */
+    public boolean ready() {
+        return isPresent() && call(() -> bridge.ready(), false, "ready", "-");
+    }
+
+    /** Drops cached glyphs and missing-image reports; called on every ItemsAdder load and on the plugin's reload. */
+    public void invalidate() {
+        glyphs.clear();
+        reportedMissing.clear();
+    }
+
+    /**
+     * Runs {@code onLoaded} (after {@link #invalidate()}) every time ItemsAdder (re)loads its data: at start-up, on
+     * {@code /iareload} and {@code /iazip}. Registers nothing when ItemsAdder is absent. Returns whether it registered.
+     */
+    public boolean onDataLoaded(Plugin plugin, Runnable onLoaded) {
+        if (!isPresent()) {
+            return false;
+        }
+        try {
+            ItemsAdderReloadListener.register(plugin, () -> {
+                invalidate();
+                onLoaded.run();
+            });
+            return true;
+        } catch (RuntimeException | LinkageError failure) {
+            logger.log(Level.WARNING, "Could not listen for ItemsAdder loads; custom items resolve only after "
+                    + "/cas reload.", failure);
+            return false;
+        }
     }
 
     /** True when this stack is an ItemsAdder custom item. Always false when ItemsAdder is absent. */
