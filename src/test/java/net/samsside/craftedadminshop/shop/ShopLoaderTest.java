@@ -1,6 +1,5 @@
 package net.samsside.craftedadminshop.shop;
 
-import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,6 +11,7 @@ import java.nio.file.Files;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static net.samsside.craftedadminshop.shop.ShopFixtures.entry;
 import static net.samsside.craftedadminshop.shop.ShopFixtures.shop;
@@ -19,6 +19,7 @@ import static net.samsside.craftedadminshop.shop.ShopFixtures.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShopLoaderTest {
@@ -164,8 +165,7 @@ class ShopLoaderTest {
         LoadReport report = load();
 
         assertEquals(List.of("fine"), List.copyOf(report.shops().keySet()));
-        assertEquals(List.of("broken", "badcurrency"), List.copyOf(report.failedShops()).stream()
-                .sorted(java.util.Comparator.comparing(id -> id.equals("broken") ? 0 : 1)).toList());
+        assertEquals(Set.of("broken", "badcurrency"), report.failedShops());
         assertEquals(3, report.errors().size(), report.errors().toString());
         assertTrue(report.errors().stream().anyMatch(e -> e.startsWith("Shop file broken.yml skipped: YAML error: ")),
                 report.errors().toString());
@@ -182,7 +182,7 @@ class ShopLoaderTest {
                 + entry("max_price", "").replace("price: 10", "price: 1000000000")
                 + entry("float_price", "").replace("price: 10", "price: 2.5")
                 + entry("bad_buy_node", "    buy-permission: \"Bad Node!\"\n")
-                + entry("bad_grant_node", "").replace("type: item\n        item: \"material:STONE\"",
+                + entry("bad_grant_node", "").replace("type: item\n        item: \"material:STONE\"\n        amount: 1",
                 "type: permission\n        node: \"has space\"")
                 + entry("bad_amount", "").replace("amount: 1", "amount: 2305")
                 + entry("bad_space", "").replace("type: item\n        item: \"material:STONE\"\n        amount: 1",
@@ -360,16 +360,99 @@ class ShopLoaderTest {
     }
 
     @Test
-    void reportsListsAreImmutable() throws IOException {
+    void reportMapIsImmutable() throws IOException {
         write(dir, "a.yml", shop(entry("x", "")));
+
+        Map<String, Shop> shops = load().shops();
+
+        assertThrows(UnsupportedOperationException.class, shops::clear);
+    }
+
+    @Test
+    void unknownEntryKeyFailsTheEntry() throws IOException {
+        write(dir, "a.yml", shop(entry("ok", "")
+                + entry("typo_limit", "    limit:\n      player: { day: 1 }\n")
+                + entry("typo_perm", "    buy-permision: \"demo.buy\"\n")));
+
         LoadReport report = load();
-        Map<String, Shop> shops = report.shops();
-        try {
-            shops.clear();
-            throw new AssertionError("shops map must be immutable");
-        } catch (UnsupportedOperationException expected) {
-            // fine
-        }
-        assertEquals(CurrencyType.CRAFTEDECONOMY, settings.currency("gems").orElseThrow().type());
+
+        assertEquals(List.of("ok"), report.shops().get("a").entries().stream().map(Entry::id).toList());
+        assertTrue(report.warnings().contains("Shop a: entry typo_limit skipped: unknown key 'limit'"),
+                report.warnings().toString());
+        assertTrue(report.warnings().contains("Shop a: entry typo_perm skipped: unknown key 'buy-permision'"),
+                report.warnings().toString());
+    }
+
+    @Test
+    void unknownGrantKeyFailsTheEntry() throws IOException {
+        write(dir, "a.yml", shop(entry("ok", "")
+                + entry("typo_space", "").replace("type: item\n        item: \"material:STONE\"\n        amount: 1",
+                        "type: command\n        command: \"say hi\"\n        spcae: 5")
+                + entry("stray_key", "").replace("amount: 1", "amount: 1\n        node: demo.x")));
+
+        LoadReport report = load();
+
+        assertEquals(List.of("ok"), report.shops().get("a").entries().stream().map(Entry::id).toList());
+        assertTrue(report.warnings().contains("Shop a: entry typo_space skipped: grant 1: unknown key 'spcae'"),
+                report.warnings().toString());
+        assertTrue(report.warnings().contains("Shop a: entry stray_key skipped: grant 1: unknown key 'node'"),
+                report.warnings().toString());
+    }
+
+    @Test
+    void unknownKeyUnderLimitsFailsTheEntry() throws IOException {
+        write(dir, "a.yml", shop(entry("ok", "")
+                + entry("typo_scope", "    limits:\n      players: { day: 1 }\n")));
+
+        LoadReport report = load();
+
+        assertEquals(List.of("ok"), report.shops().get("a").entries().stream().map(Entry::id).toList());
+        assertTrue(report.warnings().contains("Shop a: entry typo_scope skipped: unknown limits key 'players' (use player or global)."),
+                report.warnings().toString());
+    }
+
+    @Test
+    void unknownShopOrCategoryKeyFailsTheFile() throws IOException {
+        write(dir, "typo_shop.yml", "currency: gems\nopen-permision: \"demo.open\"\nentries:\n" + entry("x", ""));
+        write(dir, "typo_cat.yml", "currency: gems\ncategories:\n  c: { name: \"C\", colour: red }\nentries: {}\n");
+        write(dir, "fine.yml", shop(entry("x", "")));
+
+        LoadReport report = load();
+
+        assertEquals(List.of("fine"), List.copyOf(report.shops().keySet()));
+        assertEquals(Set.of("typo_shop", "typo_cat"), report.failedShops());
+        assertTrue(report.errors().contains("Shop file typo_shop.yml skipped: unknown key 'open-permision'"),
+                report.errors().toString());
+        assertTrue(report.errors().contains("Shop file typo_cat.yml skipped: category c: unknown key 'colour'"),
+                report.errors().toString());
+    }
+
+    @Test
+    void badConfigVersionFailsTheFile() throws IOException {
+        write(dir, "words.yml", "config-version: one\n" + shop(entry("x", "")));
+        write(dir, "fraction.yml", "config-version: 1.5\n" + shop(entry("x", "")));
+        write(dir, "newer.yml", "config-version: 2\n" + shop(entry("x", "")));
+
+        LoadReport report = load();
+
+        assertEquals(List.of("newer"), List.copyOf(report.shops().keySet()));
+        assertTrue(report.errors().contains("Shop file words.yml skipped: config-version must be a whole number (it is 'one')."),
+                report.errors().toString());
+        assertTrue(report.errors().stream().anyMatch(e -> e.startsWith("Shop file fraction.yml skipped: config-version must be a whole number")));
+        assertTrue(report.warnings().stream().anyMatch(w -> w.startsWith("Shop newer: config-version 2 is newer")));
+    }
+
+    @Test
+    void wrongExtensionsAreReportedNotLoaded() throws IOException {
+        write(dir, "good.yml", shop(entry("x", "")));
+        write(dir, "other.yaml", shop(entry("x", "")));
+        write(dir, "Upper.YML", shop(entry("x", "")));
+        write(dir, "readme.txt", "hello");
+
+        LoadReport report = load();
+
+        assertEquals(List.of("good"), List.copyOf(report.shops().keySet()));
+        assertEquals(List.of("Not loaded: Upper.YML, other.yaml (shop files must be named <id>.yml, all lower case)."),
+                report.warnings());
     }
 }

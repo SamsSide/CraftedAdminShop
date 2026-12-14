@@ -55,6 +55,17 @@ public final class ShopLoader {
     private static final Pattern REWARD_ID = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final Pattern ITEM_REF =
             Pattern.compile("itemsadder:[a-z0-9_.-]+:[a-z0-9_.-]+|material:[A-Z0-9_]+");
+    private static final Set<String> SHOP_KEYS = Set.of("config-version", "title", "icon", "description", "currency",
+            "open-permission", "confirm-at", "enabled", "categories", "entries");
+    private static final Set<String> CATEGORY_KEYS = Set.of("name", "icon", "order");
+    private static final Set<String> ENTRY_KEYS = Set.of("category", "order", "enabled", "icon", "icon-data",
+            "icon-amount", "name", "lore", "price", "currency", "confirm", "buy-permission", "hide-when-locked",
+            "preview-command", "limits", "one-time", "owned-permission", "grants");
+    private static final Set<String> ITEM_GRANT_KEYS = Set.of("type", "item", "item-data", "amount");
+    private static final Set<String> PERMISSION_GRANT_KEYS = Set.of("type", "node", "context");
+    private static final Set<String> CRATE_GRANT_KEYS = Set.of("type", "reward-id");
+    private static final Set<String> COMMAND_GRANT_KEYS = Set.of("type", "command", "space");
+    private static final Set<String> CURRENCY_GRANT_KEYS = Set.of("type", "currency", "amount");
     private static final String SUFFIX = ".yml";
     private static final int SUPPORTED_VERSION = 1;
 
@@ -79,12 +90,26 @@ public final class ShopLoader {
         Map<String, Shop> shops = new LinkedHashMap<>();
         Set<String> failed = new LinkedHashSet<>();
 
-        File[] files = shopsDir.listFiles(file -> file.isFile() && file.getName().endsWith(SUFFIX));
-        if (files == null) {
+        File[] all = shopsDir.listFiles(File::isFile);
+        if (all == null) {
             errors.add("Shops folder " + shopsDir.getPath() + " could not be read; no shop was changed.");
             return new LoadReport(shops, failed, warnings, errors, infos, false);
         }
-        Arrays.sort(files, Comparator.comparing(File::getName));
+        Arrays.sort(all, Comparator.comparing(File::getName));
+        List<File> files = new ArrayList<>();
+        List<String> ignored = new ArrayList<>();
+        for (File file : all) {
+            String lower = file.getName().toLowerCase(Locale.ROOT);
+            if (file.getName().endsWith(SUFFIX)) {
+                files.add(file);
+            } else if (lower.endsWith(SUFFIX) || lower.endsWith(".yaml")) {
+                ignored.add(file.getName());
+            }
+        }
+        if (!ignored.isEmpty()) {
+            warnings.add("Not loaded: " + String.join(", ", ignored) + " (shop files must be named <id>.yml, "
+                    + "all lower case).");
+        }
 
         for (File file : files) {
             String fileName = file.getName();
@@ -101,6 +126,10 @@ public final class ShopLoader {
                 infos.add("Shop " + id + ": " + shop.entries().size() + " entries, currency " + shop.currencyId());
             } catch (Invalid bad) {
                 errors.add("Shop file " + fileName + " skipped: " + bad.getMessage());
+                failed.add(id);
+            } catch (RuntimeException e) {
+                errors.add("Shop file " + fileName + " skipped: internal error: "
+                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
                 failed.add(id);
             }
         }
@@ -127,7 +156,8 @@ public final class ShopLoader {
 
     private static Shop parseShop(String id, YamlConfiguration yaml, Settings settings, List<String> warnings)
             throws Invalid {
-        int version = yaml.getInt("config-version", SUPPORTED_VERSION);
+        unknownKey(yaml.getKeys(false), SHOP_KEYS, "");
+        long version = whole(yaml.get("config-version"), "config-version", SUPPORTED_VERSION, 1, Long.MAX_VALUE);
         if (version > SUPPORTED_VERSION) {
             warnings.add("Shop " + id + ": config-version " + version + " is newer than this plugin understands ("
                     + SUPPORTED_VERSION + "); loading it anyway.");
@@ -204,6 +234,9 @@ public final class ShopLoader {
         List<Category> categories = new ArrayList<>();
         for (String id : section.getKeys(false)) {
             ConfigurationSection def = section.getConfigurationSection(id);
+            if (def != null) {
+                unknownKey(def.getKeys(false), CATEGORY_KEYS, "category " + id + ": ");
+            }
             try {
                 if (!ENTRY_ID.matcher(id).matches()) {
                     throw new Invalid("the id must be 1-64 characters of a-z, 0-9, _ or -.");
@@ -231,6 +264,7 @@ public final class ShopLoader {
 
     private static Entry parseEntry(String shopId, String id, ConfigurationSection e, String shopCurrency,
                                     Set<String> categoryIds, Settings settings) throws Invalid {
+        unknownKey(e.getKeys(false), ENTRY_KEYS, "");
         String category = text(e, "category", "", MAX_TEXT).trim();
         if (category.isEmpty()) {
             if (!categoryIds.isEmpty()) {
@@ -382,6 +416,7 @@ public final class ShopLoader {
         String type = mapText(map, "type", "", 64).trim().toLowerCase(Locale.ROOT);
         switch (type) {
             case "item": {
+                unknownKey(keysOf(map), ITEM_GRANT_KEYS, "");
                 String ref = mapText(map, "item", "", MAX_TEXT).trim();
                 String data = mapText(map, "item-data", "", MAX_ITEM_BYTES * 2).trim();
                 long amount = whole(map.get("amount"), "amount", 1, 1, MAX_ITEM_AMOUNT);
@@ -400,6 +435,7 @@ public final class ShopLoader {
                 return new Grant.ItemGrant(ref, new byte[0], (int) amount);
             }
             case "permission": {
+                unknownKey(keysOf(map), PERMISSION_GRANT_KEYS, "");
                 String node = mapText(map, "node", "", MAX_TEXT).trim();
                 if (!NODE.matcher(node).matches()) {
                     throw new Invalid("node '" + node + "' is not a permission node ([a-z0-9._-], 1-128).");
@@ -411,6 +447,7 @@ public final class ShopLoader {
                 return new Grant.PermissionGrant(node, context.equals("global"));
             }
             case "crate-ownership": {
+                unknownKey(keysOf(map), CRATE_GRANT_KEYS, "");
                 String reward = mapText(map, "reward-id", "", MAX_TEXT).trim();
                 if (!REWARD_ID.matcher(reward).matches()) {
                     throw new Invalid("reward-id '" + reward + "' must be 1-64 characters of A-Z, a-z, 0-9, _, . or -.");
@@ -418,6 +455,7 @@ public final class ShopLoader {
                 return new Grant.CrateOwnershipGrant(reward);
             }
             case "command": {
+                unknownKey(keysOf(map), COMMAND_GRANT_KEYS, "");
                 String command = mapText(map, "command", "", MAX_COMMAND).trim();
                 if (command.isEmpty()) {
                     throw new Invalid("a command grant needs a 'command'.");
@@ -429,6 +467,7 @@ public final class ShopLoader {
                 return new Grant.CommandGrant(command, (int) space);
             }
             case "currency": {
+                unknownKey(keysOf(map), CURRENCY_GRANT_KEYS, "");
                 String currency = mapText(map, "currency", "", 64).trim();
                 Optional<CurrencyDef> def = settings.currency(currency);
                 if (def.isEmpty()) {
@@ -451,6 +490,21 @@ public final class ShopLoader {
     }
 
     // ------------------------------------------------------------- helpers
+
+    /** A key the plugin doesn't read is a typo that would silently drop a rule, so it fails the unit it is in. */
+    private static void unknownKey(Set<String> actual, Set<String> known, String where) throws Invalid {
+        for (String key : actual) {
+            if (!known.contains(key)) {
+                throw new Invalid(where + "unknown key '" + key + "'");
+            }
+        }
+    }
+
+    private static Set<String> keysOf(Map<?, ?> map) {
+        Set<String> keys = new LinkedHashSet<>();
+        map.keySet().forEach(key -> keys.add(String.valueOf(key)));
+        return keys;
+    }
 
     private static byte[] decode(String base64, String key) throws Invalid {
         byte[] bytes;
