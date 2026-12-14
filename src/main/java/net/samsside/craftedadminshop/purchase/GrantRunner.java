@@ -151,10 +151,10 @@ public final class GrantRunner {
             switch (grant) {
                 case Grant.ItemGrant item -> giveItems(ctx, item, next, failed);
                 case Grant.CommandGrant command ->
-                        dispatch(ctx, command.command(), "command", next, failed);
+                        dispatch(ctx, command.command(), "command", next, failed, unknown);
                 case Grant.CrateOwnershipGrant crate ->
                         dispatch(ctx, CRATE_OWNERSHIP_COMMAND + crate.rewardId(), "crate-ownership " + crate.rewardId(),
-                                next, failed);
+                                next, failed, unknown);
                 case Grant.PermissionGrant permission -> grantPermission(ctx, permission, next, failed, unknown);
                 case Grant.CurrencyGrant currency -> deposit(ctx, currency, next, failed, unknown);
             }
@@ -175,7 +175,13 @@ public final class GrantRunner {
         }
     }
 
-    private void dispatch(Context ctx, String template, String what, Consumer<String> next, Consumer<String> failed) {
+    /**
+     * Runs a console command grant. An unsafe name or a {@code false} answer is a definite failure (nothing ran, or
+     * the command said it did nothing); a command that <em>throws</em> may have done part of its work, so its outcome
+     * is unknown and the purchase goes to review, never refunded.
+     */
+    private void dispatch(Context ctx, String template, String what, Consumer<String> next, Consumer<String> failed,
+                          Consumer<String> unknown) {
         String command;
         try {
             command = CommandSafety.fill(template, ctx.playerName(), ctx.player());
@@ -188,7 +194,7 @@ public final class GrantRunner {
             ran = console.dispatch(command);
         } catch (RuntimeException e) {
             logger.log(Level.WARNING, "Grant command '" + command + "' for " + ctx.reason() + " threw", e);
-            failed.accept(what + " threw " + Waits.describe(e));
+            unknown.accept(what + " threw " + Waits.describe(e) + " (it may have run part-way)");
             return;
         }
         if (ran) {

@@ -46,6 +46,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -716,18 +717,36 @@ public final class PurchaseService {
         releaseHolds(p);
         writeFinal(p, PurchaseStatus.FAILED);
         sound(p.id, p.settings.sounds().refused());
+        settle(p);
+        // The cached hint said "enough", so read the real balance first; the caller hears the result only after
+        // the player has been told. A balance that doesn't come back in time is shown from the cache.
         UUID id = p.id;
         TagResolver item = p.itemTag();
         CurrencyDef currency = p.currency;
         long price = p.entry.price();
-        d.currencies().refresh(id, currency).whenComplete((balance, error) -> d.main().execute(() ->
+        Consumer<PurchaseResult> done = p.done;
+        LongConsumer tellThenDeliver = balance -> {
+            try {
                 d.players().tell(id, "purchase.not-enough", item, amountTag("price", id, currency, price),
-                        amountTag("balance", id, currency,
-                                balance == null || balance.isEmpty() ? 0 : balance.getAsLong()))));
-        finish(p, PurchaseResult.NOT_ENOUGH);
+                        amountTag("balance", id, currency, balance));
+            } finally {
+                deliver(done, PurchaseResult.NOT_ENOUGH);
+            }
+        };
+        waits.onMain(d.currencies().refresh(id, currency), p.timeoutMillis(),
+                (balance, error) -> tellThenDeliver.accept(
+                        balance == null || balance.isEmpty() ? 0 : balance.getAsLong()),
+                () -> tellThenDeliver.accept(d.currencies().cached(id, currency.id()).orElse(0L)),
+                (balance, error) -> { });
     }
 
     private void finish(Purchase p, PurchaseResult result) {
+        settle(p);
+        deliver(p.done, result);
+    }
+
+    /** Marks the purchase finished: in-flight released, placeholder counts and balance caches refreshed. */
+    private void settle(Purchase p) {
         p.finished = true;
         inFlight.release(p.id);
         mirror(p);
@@ -737,7 +756,6 @@ public final class PurchaseService {
             }
             d.currencies().refresh(p.id);
         }
-        deliver(p.done, result);
     }
 
     // ---------------------------------------------------------------- rows and holds
@@ -775,25 +793,36 @@ public final class PurchaseService {
         });
     }
 
+    /**
+     * Turns the reservations into counts. Once per purchase: if an ending throws after this and the purchase falls
+     * through to review, the counts are not committed a second time.
+     */
     private void commitLimits(Purchase p) {
-        if (p.holdsPlayerLimit) {
-            d.limits().commit(p.id, p.key);
-        }
-        if (p.holdsGlobalLimit) {
-            d.limits().commitGlobal(p.key);
+        if (!p.limitsSettled) {
+            p.limitsSettled = true;
+            if (p.holdsPlayerLimit) {
+                d.limits().commit(p.id, p.key);
+            }
+            if (p.holdsGlobalLimit) {
+                d.limits().commitGlobal(p.key);
+            }
         }
         inFlight.release(p.id);
     }
 
+    /** Drops the reservations and the pending ownership. Once per purchase, like {@link #commitLimits}. */
     private void releaseHolds(Purchase p) {
-        if (p.holdsPlayerLimit) {
-            d.limits().release(p.id, p.key);
-        }
-        if (p.holdsGlobalLimit) {
-            d.limits().releaseGlobal(p.key);
-        }
-        if (p.entry.oneTime()) {
-            pendingOwned.remove(p.id, p.key);
+        if (!p.limitsSettled) {
+            p.limitsSettled = true;
+            if (p.holdsPlayerLimit) {
+                d.limits().release(p.id, p.key);
+            }
+            if (p.holdsGlobalLimit) {
+                d.limits().releaseGlobal(p.key);
+            }
+            if (p.entry.oneTime()) {
+                pendingOwned.remove(p.id, p.key);
+            }
         }
         inFlight.release(p.id);
     }
@@ -963,6 +992,8 @@ public final class PurchaseService {
         InventoryPort.Taken taken;
         boolean charged;
         boolean finished;
+        /** The reservations were committed or released (exactly once). */
+        boolean limitsSettled;
 
         Purchase(PurchaseRequest req, Shop shop, Entry entry, CurrencyDef currency, Settings settings, EntryKey key,
                  Component item, boolean holdsPlayerLimit, boolean holdsGlobalLimit, Consumer<PurchaseResult> done) {

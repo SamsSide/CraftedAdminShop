@@ -52,6 +52,11 @@ public final class CurrencyService {
     private final Logger logger;
     private final Map<Key, Stamped> cache = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
+    /**
+     * Per player, the stamp of their last {@link #forget}: an answer asked for before it (a refresh still in flight
+     * at quit) is dropped instead of re-adding the player. Removed again by the first newer value (they rejoined).
+     */
+    private final Map<UUID, Long> forgotten = new ConcurrentHashMap<>();
 
     /**
      * @param glyphs  a font image id → its character(s) ({@code ItemsAdderSupport::glyph}); empty = use the symbol
@@ -141,6 +146,7 @@ public final class CurrencyService {
 
     /** Drops every cached balance of the player (quit). */
     public void forget(UUID player) {
+        forgotten.put(player, seq.incrementAndGet());
         cache.keySet().removeIf(key -> key.player().equals(player));
     }
 
@@ -163,6 +169,18 @@ public final class CurrencyService {
     }
 
     private void store(Key key, long value, long stamp) {
+        Long gone = forgotten.get(key.player());
+        if (gone != null) {
+            if (stamp < gone) {
+                return;   // asked for before the player quit: don't bring them back
+            }
+            forgotten.remove(key.player(), gone);
+        }
         cache.compute(key, (k, old) -> old == null || old.seq() < stamp ? new Stamped(value, stamp) : old);
+        Long since = forgotten.get(key.player());
+        if (since != null && stamp < since) {
+            // forget() ran between the check above and the write: undo just this stale value.
+            cache.computeIfPresent(key, (k, now) -> now.seq() == stamp ? null : now);
+        }
     }
 }

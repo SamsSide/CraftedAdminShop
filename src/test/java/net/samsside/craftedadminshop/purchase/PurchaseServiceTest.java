@@ -664,4 +664,129 @@ class PurchaseServiceTest {
         assertEquals("15m", PurchaseService.shortDuration(java.time.Duration.ofMinutes(15)));
         assertEquals("1m", PurchaseService.shortDuration(java.time.Duration.ofSeconds(5)));
     }
+
+    // ------------------------------------------------------------------ fix round 1
+
+    @Test
+    void spaceGoneDuringCeChargeRefunds() {
+        start(entry("stone", 50, "gems", new Grant.ItemGrant("material:STONE", new byte[0], 64)));
+        money.balances.put(STEVE, 100L);
+        money.holdCharges = true;
+
+        click(STEVE, "stone", false);
+        main.drain();
+        inventory.freeSlots.put(STEVE, 0);   // the inventory fills while CraftedEconomy thinks
+        money.answer(0, TransferOutcome.SUCCESS);
+        main.drain();
+
+        assertEquals(PurchaseResult.REFUNDED, last());
+        assertTrue(inventory.given.isEmpty(), "nothing given");
+        assertEquals(List.of("charge shop 50 shop:s/stone", "pay shop 50 shop:s/stone"), money.calls,
+                "paid back exactly once");
+        assertEquals(100L, money.balances.get(STEVE));
+        assertEquals(PurchaseStatus.REFUNDED, records.only().status());
+    }
+
+    private void assertReviewNotRefunded() {
+        assertEquals(PurchaseResult.REVIEW, last());
+        assertEquals(PurchaseStatus.REVIEW, records.only().status());
+        assertFalse(records.history.stream().anyMatch(line -> line.endsWith("REFUNDED")),
+                "never marked refunded: " + records.history);
+        assertEquals(List.of(PurchaseService.PERM_REVIEW + " purchase.staff-alert"), players.staffAlerts);
+        assertTrue(players.keysFor(STEVE).contains("purchase.review"));
+        assertFalse(players.keysFor(STEVE).contains("purchase.refunded"));
+        assertFalse(service.isInFlight(STEVE));
+    }
+
+    @Test
+    void refundRefusedByCraftedEconomyGoesToReview() {
+        start(entry("key", 50, "gems", new Grant.CommandGrant("crates give {player} vote", 0)));
+        money.balances.put(STEVE, 100L);
+        console.failing.add("crates");
+        money.payOutcome = TransferOutcome.UNAVAILABLE;
+
+        click(STEVE, "key", false);
+        main.drain();
+
+        assertReviewNotRefunded();
+        assertEquals(1, money.calls.stream().filter(call -> call.startsWith("pay")).count());
+        assertEquals(50L, money.balances.get(STEVE));
+        assertTrue(records.only().detail().contains("refund failed: CraftedEconomy answered UNAVAILABLE"),
+                records.only().detail());
+    }
+
+    @Test
+    void refundThatThrowsGoesToReview() {
+        start(entry("key", 50, "gems", new Grant.CommandGrant("crates give {player} vote", 0)));
+        money.balances.put(STEVE, 100L);
+        console.failing.add("crates");
+        money.payThrows = true;
+
+        click(STEVE, "key", false);
+        main.drain();
+
+        assertReviewNotRefunded();
+        assertTrue(records.only().detail().contains("refund outcome unknown"), records.only().detail());
+    }
+
+    @Test
+    void itemsThatCannotGoBackGoToReview() {
+        start(entry("key", 4, "coins", new Grant.CommandGrant("crates give {player} vote", 0)));
+        inventory.setCoins(STEVE, 0, 10);
+        console.failing.add("crates");
+        inventory.giveBackFails = true;
+
+        assertEquals(PurchaseResult.REVIEW, click(STEVE, "key", false));
+        main.drain();
+
+        assertReviewNotRefunded();
+        assertEquals(6, inventory.coins(STEVE));
+    }
+
+    @Test
+    void firstCommandThatThrowsGoesToReviewNotRefund() {
+        start(entry("key", 4, "coins", new Grant.CommandGrant("crates give {player} vote", 0)));
+        inventory.setCoins(STEVE, 0, 10);
+        console.throwing.add("crates");
+
+        assertEquals(PurchaseResult.REVIEW, click(STEVE, "key", false));
+        main.drain();
+
+        assertReviewNotRefunded();
+        assertEquals(6, inventory.coins(STEVE), "it may have given the key: no refund");
+    }
+
+    @Test
+    void failureAfterCompleteCommitsLimitsOnce() {
+        start(entry("key", 1, "coins", new Limits(new PeriodLimits(0, 5, 0, 0), new PeriodLimits(0, 5, 0, 0)),
+                ConfirmMode.NEVER, STONE));
+        inventory.setCoins(STEVE, 0, 10);
+        players.throwOn.add("purchase.success");
+
+        assertEquals(PurchaseResult.REVIEW, click(STEVE, "key", false));
+        main.drain();
+
+        EntryKey key = new EntryKey(SHOP, "key");
+        assertEquals(1, limits.count(STEVE, key, Period.DAY), "committed once, not twice");
+        assertEquals(1, limits.globalCount(key, Period.DAY));
+        assertFalse(service.isInFlight(STEVE));
+    }
+
+    @Test
+    void notEnoughAfterChargeTellsBeforeDone() {
+        start(entry("key", 50, "gems", STONE));
+        money.balances.put(STEVE, 10L);
+        List<Boolean> toldFirst = new ArrayList<>();
+
+        service.attempt(new PurchaseRequest(STEVE, "Steve", SHOP, "key", 50, catalog.generation(), false),
+                result -> {
+                    toldFirst.add(players.keysFor(STEVE).contains("purchase.not-enough"));
+                    results.add(result);
+                });
+        main.drain();
+
+        assertEquals(PurchaseResult.NOT_ENOUGH, last());
+        assertEquals(List.of(true), toldFirst, "the player is told before the caller hears the result");
+        assertFalse(service.isInFlight(STEVE));
+    }
 }

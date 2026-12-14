@@ -91,14 +91,19 @@ class GrantRunnerTest {
     }
 
     @Test
-    void commandThatThrowsIsFailure() {
+    void commandThatThrowsIsUnknown() {
         ConsoleCommands throwing = command -> {
             throw new IllegalStateException("boom");
         };
         runner = new GrantRunner(main, inventory, throwing, Optional::empty, Optional::empty, virtual,
                 Logger.getLogger("GrantRunnerTest"));
         GrantRunner.Report report = run("Steve", new Grant.CommandGrant("say hi", 0));
-        assertEquals(GrantRunner.Failure.FAILED, report.failure());
+        assertEquals(GrantRunner.Failure.UNKNOWN, report.failure(), "a throw may have run part-way");
+        assertFalse(report.nothingGiven(), "never refunded");
+
+        reports.clear();
+        GrantRunner.Report crate = run("Steve", new Grant.CrateOwnershipGrant("pirate_hat"));
+        assertEquals(GrantRunner.Failure.UNKNOWN, crate.failure());
     }
 
     @Test

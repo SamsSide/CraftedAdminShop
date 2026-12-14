@@ -201,8 +201,14 @@ final class PurchaseFakes {
             return text;
         }
 
+        /** Telling one of these keys throws (a broken message or a misbehaving plugin). */
+        final Set<String> throwOn = new HashSet<>();
+
         @Override
         public void tell(UUID player, String key, TagResolver... resolvers) {
+            if (throwOn.contains(key)) {
+                throw new IllegalStateException("tell " + key + " failed");
+            }
             told.add(new Told(player, key));
             lastResolvers.put(key, List.of(resolvers));
         }
@@ -291,9 +297,12 @@ final class PurchaseFakes {
             return Optional.of(new TakenCoins(removed, units));
         }
 
+        /** When set, {@link #giveBack} answers false and gives nothing. */
+        boolean giveBackFails;
+
         @Override
         public boolean giveBack(UUID player, Taken taken) {
-            if (!players.online(player)) {
+            if (!players.online(player) || giveBackFails) {
                 return false;
             }
             ((TakenCoins) taken).bySlot().forEach((slot, amount) ->
@@ -351,10 +360,15 @@ final class PurchaseFakes {
         final List<String> ran = new ArrayList<>();
         /** Commands containing one of these answer false. */
         final Set<String> failing = new HashSet<>();
+        /** Commands containing one of these throw. */
+        final Set<String> throwing = new HashSet<>();
 
         @Override
         public boolean dispatch(String command) {
             ran.add(command);
+            if (throwing.stream().anyMatch(command::contains)) {
+                throw new IllegalStateException("command plugin threw");
+            }
             return failing.stream().noneMatch(command::contains);
         }
     }
@@ -490,9 +504,20 @@ final class PurchaseFakes {
             heldCharges.get(index).complete(outcome);
         }
 
+        /** What {@link #pay} answers; anything but SUCCESS moves nothing. */
+        TransferOutcome payOutcome = TransferOutcome.SUCCESS;
+        /** When set, {@link #pay} completes exceptionally (outcome unknown). */
+        boolean payThrows;
+
         @Override
         public CompletableFuture<TransferOutcome> pay(UUID player, String account, long amount, String reason) {
             calls.add("pay " + account + " " + amount + " " + reason);
+            if (payThrows) {
+                return CompletableFuture.failedFuture(new IllegalStateException("CraftedEconomy returned no result"));
+            }
+            if (payOutcome != TransferOutcome.SUCCESS) {
+                return CompletableFuture.completedFuture(payOutcome);
+            }
             balances.merge(player, amount, Long::sum);
             return CompletableFuture.completedFuture(TransferOutcome.SUCCESS);
         }

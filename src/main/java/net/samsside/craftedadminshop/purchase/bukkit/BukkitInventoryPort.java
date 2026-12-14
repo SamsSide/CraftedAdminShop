@@ -64,7 +64,10 @@ public final class BukkitInventoryPort implements InventoryPort {
         };
     }
 
-    /** Matches the currency: the ItemsAdder id exactly, or the material with no name, lore, model or model data. */
+    /**
+     * Matches the currency: the ItemsAdder id exactly, or the material with no custom name, item name, lore, item
+     * model or custom model data (and not an ItemsAdder item).
+     */
     private Predicate<ItemStack> matcher(CurrencyDef currency) {
         Optional<ItemRef> ref = ItemRef.parse(currency.item());
         if (ref.isEmpty()) {
@@ -84,7 +87,8 @@ public final class BukkitInventoryPort implements InventoryPort {
             return true;
         }
         ItemMeta meta = stack.getItemMeta();
-        return !(meta.hasCustomName() || meta.hasDisplayName() || meta.hasLore() || meta.hasItemModel()
+        return !(meta.hasCustomName() || meta.hasDisplayName() || meta.hasItemName() || meta.hasLore()
+                || meta.hasItemModel()
                 || meta.hasCustomModelData() || meta.hasCustomModelDataComponent());
     }
 
