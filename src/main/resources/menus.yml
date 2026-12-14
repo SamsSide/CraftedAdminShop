@@ -102,7 +102,7 @@ shop:
       bedrock: "<gray>Tap to buy"
     owned:
       java: "<gray>Click to preview"
-      bedrock: "<gray>Click to preview"
+      bedrock: "<gray>Tap to preview"
     preview:
       java: "<gray>Right-click to preview"
       bedrock: ""
