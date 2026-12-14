@@ -1,0 +1,94 @@
+config-version: 1
+title: "<dark_gray>Full Shop"
+icon: "itemsadder:demo:logo"
+description:
+  - "<gray>Line one."
+  - "<gray>Line two."
+currency: gems
+open-permission: "demo.shop.open"
+confirm-at: 50
+enabled: true
+categories:
+  tools:
+    name: "<gold>Tools"
+    icon: "material:IRON_PICKAXE"
+    order: 2
+  food:
+    name: "<green>Food"
+    icon: "material:BREAD"
+    order: 1
+entries:
+  pickaxe:
+    category: tools
+    order: 2
+    icon: "itemsadder:demo:pickaxe"
+    icon-amount: 1
+    name: "<white>Pickaxe"
+    lore: ["<gray>Digs."]
+    price: 20
+    confirm: auto
+    buy-permission: "demo.buy.tools"
+    hide-when-locked: true
+    preview-command: "demo preview {player} pickaxe"
+    limits:
+      player: { total: 1, day: 0, week: 0, month: 0 }
+      global: { total: 100, day: 10, week: 0, month: 0 }
+    grants:
+      - type: item
+        item: "itemsadder:demo:pickaxe"
+        amount: 1
+      - type: command
+        command: "demo log {player} pickaxe"
+        space: 0
+  bread:
+    category: food
+    order: 1
+    icon: "material:BREAD"
+    icon-amount: 16
+    name: "<white>Bread"
+    lore:
+      - "<gray>Tasty."
+    price: 5
+    currency: coins
+    grants:
+      - type: item
+        item: "material:BREAD"
+        amount: 16
+  vip:
+    category: food
+    order: 3
+    icon: "material:NAME_TAG"
+    name: "<gold>VIP"
+    price: 500
+    grants:
+      - type: permission
+        node: demo.vip
+      - type: permission
+        node: demo.vip.global
+        context: global
+      - type: crate-ownership
+        reward-id: Demo_Reward-1
+      - type: currency
+        currency: gems
+        amount: 3
+  pass:
+    category: food
+    order: 4
+    icon: "material:PAPER"
+    name: "<white>Pass"
+    price: 30
+    one-time: true
+    owned-permission: demo.pass
+    confirm: never
+    grants:
+      - type: command
+        command: "demo pass {player}"
+        space: 2
+  disabled_one:
+    category: tools
+    enabled: false
+    price: 1
+    grants:
+      - type: item
+        item: "material:STONE"
+        amount: 1

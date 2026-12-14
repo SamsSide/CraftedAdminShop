@@ -1,353 +1,597 @@
 # CraftedAdminShop
 
-A console-driven admin shop **backend** for Paper 1.21.11.
+Config-file shops for Paper, with their own chest menus, several kinds of currency, purchase limits and a
+purchase log.
 
-CraftedAdminShop has **no player-facing buy or sell commands**. The front end is a
-[DeluxeMenus](https://www.spigotmc.org/resources/deluxemenus.11734/) GUI that you configure yourself.
-When a player clicks an item in that GUI, DeluxeMenus fires a console command at this plugin. This
-plugin then looks up the configured **shop entry**, checks the player's balance (through Vault) and
-their inventory, and either completes the transaction or rejects it with a configurable message.
-
-DeluxeMenus is only the button. This plugin is the part that cannot be lied to.
+You write a shop as one YAML file. The plugin gives it a menu, charges the player, hands over what they bought and
+records it, all in one locked step. If handing over the goods fails, the player is refunded. Things a player can only
+own once (a permission-based title, a cosmetic) are checked for ownership, so nobody can buy them twice.
 
 - **Author:** SamsSide
-- **Version:** 1.0.1
+- **Version:** 2.0.0
 - **Licence:** MIT
+
+## What it does
+
+- **Shops are files.** One file per shop in `plugins/CraftedAdminShop/shops/`. Any number of shops, each with its own
+  currency, categories, items and prices. Edit a file, run `/cas reload`, done.
+- **Its own menus.** Chest menus with a category row, paging, an "Are you sure?" screen and a preview screen. No
+  DeluxeMenus or other menu plugin is needed. Bedrock players (through Floodgate) get "Tap" wording instead of "Click".
+- **Three kinds of currency.** A CraftedEconomy balance, an item taken from the inventory (an ItemsAdder item or a
+  plain vanilla item), or a virtual balance this plugin keeps itself.
+- **One locked purchase step.** Re-check, charge, grant, record. A player can never be charged twice by a double
+  click, a lagging second click or a second open menu. If the first grant fails, the player gets their money back.
+  If something fails halfway, the purchase goes to staff for review instead of being guessed at.
+- **Ownership checks.** An entry that grants a permission is a one-time purchase. A player who already holds that
+  permission sees "Owned" and cannot buy it again. Wildcard permissions (such as `*`) held by staff do not count as
+  owning it.
+- **Limits.** Per-player and global limits per day, week, month or in total, counted from the purchase log so they
+  cannot drift.
+- **Purchase log.** Every purchase is a database row, a console line and a line in a daily log file. Staff can look
+  up a player's purchases with `/cas history` and settle stuck ones with `/cas review` and `/cas resolve`.
+- **No player command.** Players never type anything. Shops open with `/cas open <shop> <player>` from the console,
+  which is what NPC plugins run when someone clicks an NPC.
+
+Selling items to the server is not part of 2.0.
 
 ## Requirements
 
-- **Server:** Paper (or a Paper fork) for Minecraft 1.21.11. Built against `paper-api 1.21.11`,
-  `api-version: '1.21'`.
-- **Java:** 21 or newer.
-- **Vault** plus an economy plugin that registers with it. Vault is a soft dependency, so the plugin
-  enables without it, but every buy and sell is then rejected with `economy-unavailable`.
-- **Optional:** [DeluxeMenus](https://www.spigotmc.org/resources/deluxemenus.11734/) (or anything else
-  that can run console commands) as the front end, PlaceholderAPI for the price placeholders, and
-  ItemsAdder for custom-item entries.
+- **Server:** Paper (or a fork) for Minecraft **26.3**. `api-version: '26.3'`.
+- **Java:** **25** or newer.
+
+Everything else is an optional soft dependency. The plugin enables without any of them; what is missing is switched off
+and shown as "Not available right now" in the menu, and nothing is ever charged for something that cannot be delivered.
+
+| Plugin | What it adds | Without it |
+|---|---|---|
+| **CraftedEconomy 1.3.0** | `craftedeconomy` currencies (a player's money balance), plus `currency` grants that pay out of it | Entries that use a `craftedeconomy` currency are unavailable. Item and virtual currencies still work. |
+| **ItemsAdder** | `itemsadder:` icons, items, item currencies and the currency icons (font images) | Vanilla fallback icons are used. `itemsadder:` items and currencies are unavailable. Currency amounts show the plain `bedrock-symbol` text instead of an icon. |
+| **LuckPerms** | `permission` grants and ownership checks | Entries with a `permission` grant are unavailable. |
+| **PlaceholderAPI** | The `%craftedadminshop_...%` placeholders. Entry names and lore are also run through PlaceholderAPI for the viewer. | No placeholders; entry text is shown as written. |
+| **floodgate** | Detects Bedrock players for "Tap" wording and, if you turn it on, plain Unicode currency symbols | Everyone is treated as a Java player. |
+
+Vault is no longer used. DeluxeMenus is no longer needed.
 
 ## Installation
 
-1. Download `CraftedAdminShop-<version>.jar` from the
+1. Download `CraftedAdminShop-2.0.0.jar` from the
    [Releases](https://github.com/SamsSide/CraftedAdminShop/releases) page.
-2. Put it in your server's `plugins/` folder, next to Vault and your economy plugin.
-3. Restart the server. `plugins/CraftedAdminShop/config.yml` and `messages.yml` are created.
-4. Add your shop entries to `config.yml`, wire your DeluxeMenus items to the console commands below,
-   then run `/cas reload`.
+2. Put it in your server's `plugins/` folder, alongside whichever soft dependencies you use.
+3. Start the server. The plugin creates `config.yml`, `messages.yml`, `menus.yml` and a `shops/` folder with
+   `shops/example.yml`.
+4. Open `config.yml` and set up your currencies (see [Currencies](#currencies)). If you use LuckPerms, set
+   `server-context` to your LuckPerms server name (the shipped default is `redsmp`).
+5. Open the example shop in-game as an operator or from the console: `/cas open example <your name>`.
+6. Copy `shops/example.yml` to make your own shops, edit them, and run `/cas reload`.
 
----
+The example shop is only written when the `shops/` folder does not exist yet, so deleting `example.yml` later keeps it
+deleted.
 
-## How it fits together
+## Upgrading from 1.x
 
-Every shop entry is a **fixed bundle**: one item, one quantity, and up to two prices. There is no
-quantity argument on the command — the bundle size comes from the config. The player name is required
-because the console has no player context; DeluxeMenus supplies it with `%player_name%`.
+CraftedAdminShop 2.0 is largely a rewrite. Read this before you put it on a server that runs 1.x.
 
-```
-craftedadminshop buy  <entryId> <playerName>
-craftedadminshop sell <entryId> <playerName>
-```
-
-A DeluxeMenus item that sells a player 20 diamonds for 500:
-
-```yaml
-diamonds_buy:
-  material: DIAMOND
-  amount: 20
-  slot: 10
-  display_name: "&b20 Diamonds"
-  lore:
-    - "&7Buy:  &a%craftedadminshop_buyprice_diamonds20%"
-    - "&7Sell: &a%craftedadminshop_sellprice_diamonds20%"
-  left_click_commands:
-    - "[console] craftedadminshop buy diamonds20 %player_name%"
-  right_click_commands:
-    - "[console] craftedadminshop sell diamonds20 %player_name%"
-```
-
-The `%craftedadminshop_*%` placeholders let the GUI read its prices straight from this plugin's
-config, so the menu and the backend can never drift apart.
+- **Your config and messages are migrated automatically on first start.** The old `config.yml` is renamed to
+  `config-v1.yml.bak` and a fresh version 3 `config.yml` is written. The 1.x `settings.sound-on-success` is carried
+  into `sounds.success.sound` and `settings.log-transactions` into `logging.console` (one console line per carried
+  key). `messages.yml` is renamed `messages-v1.yml.bak` and a new one is written. Nothing is deleted; the `.bak` files
+  stay for you to read.
+- **The 1.x `shop-entries` are not loaded.** Rebuild them as a shop file in `shops/` (see
+  [Shop files](#shop-files)). The `.bak` file still has your old entries to copy from.
+- **The DeluxeMenus wiring is gone.** The plugin has its own menus now, so you can delete the DeluxeMenus menus that
+  called it. Point your NPCs (or whatever opened those menus) at `cas open <shop> <player>` run as console.
+- **The `buy` and `sell` console commands are gone.** So are the `craftedadminshop.buy`, `craftedadminshop.sell` and
+  `craftedadminshop.reload` permissions (reload is now `craftedadminshop.admin.reload`) and the old
+  `%craftedadminshop_buyprice_...%` style placeholders.
+- **Selling to the server is not in 2.0.**
+- **Vault is no longer used.** Money now comes from CraftedEconomy 1.3.0 (or an item or virtual currency).
+- **Requirements went up** from Paper 1.21 and Java 21 to Paper 26.3 and Java 25.
 
 ---
 
 ## Commands
 
-All sub-commands live under one root command, `/craftedadminshop`, aliased `/cas`. They are designed
-to be dispatched from console, but are safe when an operator types them.
+Root command `/craftedadminshop`, alias `/cas`. Every command works from the console. Tab-complete only ever suggests
+what the sender may run. **There is no player command.**
 
 | Command | Permission | What it does |
 |---|---|---|
-| `/craftedadminshop buy <entryId> <playerName>` | `craftedadminshop.buy` | Charges the player the entry's `buy-price` and gives them the bundle. |
-| `/craftedadminshop sell <entryId> <playerName>` | `craftedadminshop.sell` | Takes the bundle from the player and pays them the entry's `sell-price`. |
-| `/craftedadminshop reload` | `craftedadminshop.reload` | Reloads `config.yml` and `messages.yml` and rebuilds the entry map. No restart, no database. |
-
-Entry IDs are matched **case-insensitively**. Every argument is tab-completed, and suggestions only
-ever appear for a sender who holds the matching permission: a player without `craftedadminshop.sell`
-sees no `sell` sub-command, no entry IDs after it, and no player names.
+| `/cas open <shop> <player> [category]` | `craftedadminshop.admin.open` | Opens that shop for an online player, optionally on a category. This is what NPCs run, as console. When sent by console it ignores the shop's `open-permission`; a player sender must also hold it. |
+| `/cas reload` | `craftedadminshop.admin.reload` | Reloads `config.yml`, `messages.yml`, `menus.yml`, every shop file and every currency. All or nothing: a shop that fails to load keeps its previous copy live and is reported (`reload.shop-failed`); a new shop that fails is reported with `reload.shop-failed-new`. The database is untouched. |
+| `/cas history <player> [page]` | `craftedadminshop.admin.history` | The player's purchases, newest first, 10 a page: id, date, shop and entry, price, status. |
+| `/cas review [page]` | `craftedadminshop.admin.review` | Lists purchases waiting for a staff check (status `REVIEW`), 10 a page. |
+| `/cas resolve <purchaseId> <refund\|complete>` | `craftedadminshop.admin.review` | Settles one purchase in review: `refund` gives the player their payment back, `complete` marks it done after you have checked the grant. |
+| `/cas currency <give\|take\|set\|balance> <player> <currency> [amount]` | `craftedadminshop.admin.currency` | Changes or reads a player's balance in a **virtual** currency. Offline players by exact name or UUID. |
+| `/cas limits reset <player> <shop> <entry>` | `craftedadminshop.admin.limits` | Stops that player's past purchases of the entry counting towards its limits. The history is kept. |
 
 ## Permissions
 
+Every node defaults to **op**, except the bypass node.
+
 | Node | Default | Grants |
 |---|---|---|
-| `craftedadminshop.buy` | `op` | Running the `buy` sub-command. |
-| `craftedadminshop.sell` | `op` | Running the `sell` sub-command. |
-| `craftedadminshop.reload` | `op` | Running the `reload` sub-command. |
+| `craftedadminshop.admin.command` | op | Running `/craftedadminshop` at all, so non-staff never see it. |
+| `craftedadminshop.admin.open` | op | `/cas open` |
+| `craftedadminshop.admin.reload` | op | `/cas reload` |
+| `craftedadminshop.admin.history` | op | `/cas history` |
+| `craftedadminshop.admin.review` | op | `/cas review` and `/cas resolve`, and the staff alert when a purchase needs checking |
+| `craftedadminshop.admin.currency` | op | `/cas currency` |
+| `craftedadminshop.admin.limits` | op | `/cas limits` |
+| `craftedadminshop.admin` | op | Parent of all the `craftedadminshop.admin.*` nodes above |
+| `craftedadminshop.bypass.limits` | **false** | Ignores purchase limits. For testing; it is not a child of `craftedadminshop.admin`. |
 
-The console holds every permission, which is how DeluxeMenus triggers transactions on behalf of
-players who hold none of these nodes themselves. A player can never invoke a transaction directly.
+Players need no permission to use a shop once it is open. A shop can ask for one with `open-permission`, and an entry
+with `buy-permission`.
 
 ---
 
 ## `config.yml`
 
+The file is annotated in the jar and is the best reference for its comments. `config-version` is maintained by the
+plugin; do not edit it.
+
 ```yaml
-# Internal schema version. The plugin maintains it; do not edit by hand.
+config-version: 3
+
+# LuckPerms "server" context used for permission grants and ownership checks.
+# Every permission this plugin grants is set with server=<this value>.
+# Blank = permission grants unavailable (one error logged at startup).
+server-context: redsmp
+
+# Time zone for daily, weekly and monthly limits. Weeks are ISO weeks (Monday to
+# Sunday); every period resets at 00:00 in this zone. Unknown zone = UTC + warning.
+timezone: Europe/London
+
+# Clicks on entries closer together than this are ignored, per player. 0-2000.
+click-cooldown-ms: 300
+
+# A charge or grant with no answer after this many seconds goes to /cas review
+# rather than being guessed at. 3-60.
+purchase-timeout-seconds: 10
+
+confirm:
+  # Shops without their own confirm-at ask "Are you sure?" at this price or more.
+  # 0 = only one-time items ask.
+  default-threshold: 0
+
+# Menu and purchase sounds. Each event has a vanilla sound key, a volume (0-2)
+# and a pitch (0.5-2); out-of-range values are clamped. sound: "" silences that
+# event; an unknown key is silent and logs one warning. Sounds play only to the
+# player who clicked.
+sounds:
+  enabled: true          # false = every menu and purchase sound off
+  open:        { sound: item.book.page_turn,         volume: 0.6, pitch: 1.0 }   # a shop opens
+  click:       { sound: ui.button.click,             volume: 0.4, pitch: 1.0 }   # a button
+  back:        { sound: ui.button.click,             volume: 0.4, pitch: 0.8 }   # back, close, cancel
+  page:        { sound: item.book.page_turn,         volume: 0.6, pitch: 1.3 }   # next or previous page
+  success:     { sound: entity.experience_orb.pickup, volume: 0.7, pitch: 1.2 }  # a purchase went through
+  big-reward:  { sound: entity.player.levelup,       volume: 0.7, pitch: 1.0 }   # a big reward
+  error:       { sound: block.note_block.bass,       volume: 0.8, pitch: 0.6 }   # any refusal or failure
+  toggle-on:   { sound: block.note_block.pling,      volume: 0.6, pitch: 1.6 }   # a setting switched on
+  toggle-off:  { sound: block.note_block.pling,      volume: 0.6, pitch: 0.8 }   # a setting switched off
+  confirm:     { sound: block.note_block.chime,      volume: 0.6, pitch: 1.0 }   # "Are you sure?" opened
+
+logging:
+  console: true          # one console line for every finished purchase
+  file: true             # also append to logs/purchases-YYYY-MM-DD.log
+  keep-days: 30          # daily files older than this are deleted at startup (1-3650)
+
+bedrock:
+  # Off: everybody, Java and Bedrock, sees the currency icon after an amount.
+  # On: Floodgate (Bedrock) players get each currency's bedrock-symbol as text.
+  unicode-fallback: false
+
+currencies:
+  money:
+    type: craftedeconomy
+    account: shop
+    name: "money"
+    name-singular: "money"
+    amount-format: "<aqua><amount></aqua>"
+    icon: ""
+    bedrock-symbol: "♦"
+```
+
+The jar's `config.yml` writes each sound event on its own lines with a comment; the one-line form above is the same data. A shop itself uses `open`, `click`, `back`, `page`, `success`, `error` and `confirm`; the other events are part of the shared sound set and are there so the file matches it.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `server-context` | `redsmp` | LuckPerms `server` context for permission grants and ownership. `redsmp` is only the shipped default: set it to your own LuckPerms server name (`server:` in LuckPerms' `config.yml`). When the two differ, the console logs a warning at startup and on `/cas reload` (`server-context 'X' differs from LuckPerms' server name 'Y': permission grants will not show as owned here.`), because a granted entry would never count as owned on that server. |
+| `timezone` | `Europe/London` | Zone used to decide when a day, week or month limit resets. |
+| `click-cooldown-ms` | `300` | Minimum gap between entry clicks per player (0-2000, clamped). |
+| `purchase-timeout-seconds` | `10` | How long an async charge or grant may take before the purchase goes to review (3-60, clamped). |
+| `confirm.default-threshold` | `0` | Confirm price for shops without `confirm-at`. `0` means only one-time entries confirm. |
+| `sounds.enabled` | `true` | Master switch for all sounds. |
+| `sounds.<event>.sound` / `.volume` / `.pitch` | see above | Sound key, volume (0-2) and pitch (0.5-2) per event. |
+| `logging.console` | `true` | An INFO line per finished purchase. |
+| `logging.file` | `true` | Append to `logs/purchases-YYYY-MM-DD.log`. |
+| `logging.keep-days` | `30` | Delete daily log files older than this (1-3650). |
+| `bedrock.unicode-fallback` | `false` | See [Currencies](#currencies). |
+| `currencies.<id>` | one `money` example | The currencies shops may charge in. |
+
+On every start and reload the jar's `config.yml` is merged into yours: missing keys are added, every value and comment
+you wrote is kept, and your `currencies` section is never touched (a currency you delete stays deleted).
+
+### Currencies
+
+Each key under `currencies:` is a currency id (lower case letters, digits and `_`, up to 32 characters). A currency
+that is invalid is disabled with a warning, and shops that use it do not load. Amounts are whole numbers.
+
+| Field | Used by | Meaning |
+|---|---|---|
+| `type` | all | `craftedeconomy`, `item` or `virtual` |
+| `account` | `craftedeconomy` | The CraftedEconomy system account purchases are paid into. Refunds come back out of it. |
+| `item` | `item` | What is taken from the inventory: `itemsadder:<namespace:id>` (matches by ItemsAdder id only) or `material:<MATERIAL>` (matches only items with no custom name, lore, item model or custom model data) |
+| `name`, `name-singular` | all | The plural and singular word for the currency |
+| `amount-format` | all | MiniMessage wrapped around the amount, where `<amount>` is the number with thousands separators, for example `<aqua><amount></aqua>` |
+| `icon` | all | An ItemsAdder font image id (`namespace:image`) shown after the amount. `""` means no icon; the `bedrock-symbol` is used instead. |
+| `bedrock-symbol` | all | Plain text symbol used when the icon is unavailable, or for Bedrock players when `bedrock.unicode-fallback` is on |
+
+The three types:
+
+- **`craftedeconomy`**: a player's CraftedEconomy 1.3.0 balance. Buying moves the money from the player to the system
+  `account`; a refund moves it back. Needs CraftedEconomy.
+- **`item`**: taken from the player's inventory. Only top-level stacks in the main inventory and off-hand are counted
+  (never armour, and never anything inside a shulker box or bundle). The removal is all or nothing. Look-alikes
+  (a renamed item) do not count.
+- **`virtual`**: a balance the plugin keeps in its own database. Change it with `/cas currency` or a `currency` grant.
+  Useful for points you hand out yourself.
+
+An example with all three:
+
+```yaml
+currencies:
+  money:                                # CraftedEconomy balance
+    type: craftedeconomy
+    account: shop
+    name: "money"
+    name-singular: "money"
+    amount-format: "<aqua><amount></aqua>"
+    icon: ""
+    bedrock-symbol: "♦"
+  emeralds:                             # taken from the inventory
+    type: item
+    item: "material:EMERALD"
+    name: "emeralds"
+    name-singular: "emerald"
+    amount-format: "<green><amount></green>"
+    icon: ""
+    bedrock-symbol: "✦"
+  points:                               # kept by this plugin
+    type: virtual
+    name: "points"
+    name-singular: "point"
+    amount-format: "<gold><amount></gold>"
+    icon: ""
+    bedrock-symbol: "✪"
+```
+
+**How an amount is drawn.** The same rule is used in menus, chat and the formatted placeholders:
+
+- Normally everyone, Java and Bedrock, sees the amount in its `amount-format`, a space, then the `icon` image in white:
+  for example an aqua `1,200` followed by the icon.
+- The plain Unicode form, the amount followed by the `bedrock-symbol` (for example `1,200 ♦`), is used only in two
+  cases: for Floodgate (Bedrock) players when `bedrock.unicode-fallback: true`, and for anyone when the icon cannot be
+  found (ItemsAdder is missing, the image id is unknown, or `icon` is empty).
+- It never writes a bare number, "$" or "coins".
+
+---
+
+## Shop files
+
+One YAML file per shop in `plugins/CraftedAdminShop/shops/`. The file name is the shop id (`a-z`, `0-9`, `-` and `_`,
+up to 32 characters). Entry and category ids use the same characters, up to 64. A shop's entry `name` and `lore` go
+through PlaceholderAPI for the viewer when it is installed.
+
+A complete shop with every key, with generic names:
+
+```yaml
 config-version: 1
 
-settings:
-  # Used only by the %currency% placeholder in messages.yml. The singular form
-  # is used when a price is exactly 1.
-  currency-name-singular: "diamond"
-  currency-name-plural: "diamonds"
+# Menu title. MiniMessage or legacy & codes.
+title: "<dark_gray>Garden Shop"
 
-  # Log every completed buy and sell to console: who, entry ID, quantity, price.
-  log-transactions: true
+# The info button's icon: itemsadder:<namespace:id> or material:<MATERIAL>.
+icon: "material:OAK_SAPLING"
+description:
+  - "<gray>Seeds, tools and a few extras."
 
-  # Sound played to the player when their buy OR sell succeeds. Accepts the
-  # vanilla underscore form (ENTITY_PLAYER_LEVELUP), the dotted key form
-  # (entity.player.levelup), or a "minecraft:" prefix. Set to "" to disable.
-  # Volume and pitch are fixed at 1.0; only the transacting player hears it.
-  # An unknown name disables the sound and logs a warning on startup/reload.
-  sound-on-success: ENTITY_PLAYER_LEVELUP
+# The default currency for entries (an id from config.yml).
+currency: money
 
-shop-entries:
-  diamonds20:
-    item: DIAMOND
-    amount: 20
-    buy-price: 500
-    sell-price: 250
-    display-name: "20 Diamonds"
+# "" = anyone may open it. Checked only when a player (not the console) runs /cas open.
+open-permission: ""
 
-  goldencarrots20:
-    item: GOLDEN_CARROT
-    amount: 20
-    buy-price: 100
-    sell-price: 40
-    display-name: "20 Golden Carrots"
+# A purchase at or over this price asks "Are you sure?". 0 = use the config default.
+confirm-at: 0
 
-  # Only loads when ItemsAdder is installed and this item exists in its registry.
-  # rubies5:
-  #   item: craftedsurvival:ruby
-  #   amount: 5
-  #   buy-price: 1000
-  #   sell-price: 450
-  #   display-name: "5 Rubies"
+enabled: true
+
+# Optional. No categories = one grid of entries and no category row.
+categories:
+  seeds:
+    name: "<green>Seeds"
+    icon: "material:WHEAT_SEEDS"
+    order: 1
+  extras:
+    name: "<gold>Extras"
+    icon: "material:NAME_TAG"
+    order: 2
+
+entries:
+  wheat_seeds:
+    category: seeds              # required when the shop has categories
+    order: 1                     # position within the category
+    enabled: true
+    icon: "material:WHEAT_SEEDS" # itemsadder:<ns:id> | material:<M> | icon-data: <base64 exact item>
+    icon-amount: 16              # 1-64, the stack size drawn on the icon
+    name: "<white>Wheat Seeds"
+    lore:
+      - "<gray>Sixteen seeds."
+    price: 5
+    currency: money              # optional; defaults to the shop's currency
+    confirm: auto                # auto | always | never
+    buy-permission: ""           # "" = anyone who can open the shop
+    hide-when-locked: false      # true = hidden instead of shown as Locked
+    preview-command: ""          # console command for the "Try it on" button; {player}
+    limits:                      # optional; absent or 0 = no limit
+      player: { total: 0, day: 5, week: 0, month: 0 }
+      global: { total: 0, day: 0, week: 0, month: 0 }
+    grants:                      # applied in order
+      - type: item
+        item: "material:WHEAT_SEEDS"
+        amount: 16
+
+  supporter_title:
+    category: extras
+    order: 1
+    icon: "material:NAME_TAG"
+    name: "<gold>Supporter Title"
+    lore:
+      - "<gray>A one-time title."
+    price: 2500
+    grants:
+      # A permission grant makes the entry one-time: once owned, it can't be bought again.
+      - type: permission
+        node: example.title.supporter
+        context: server          # server (default) | global
+
+  welcome_pack:
+    category: extras
+    order: 2
+    icon: "material:CHEST"
+    name: "<aqua>Welcome Pack"
+    price: 800
+    preview-command: "examplepreview {player} welcome_pack"
+    grants:
+      - type: command
+        command: "give {player} minecraft:cooked_beef 16"
+        space: 1                 # free inventory slots this command needs
+      - type: currency
+        currency: points
+        amount: 10
 ```
+
+### Shop keys
+
+| Key | Meaning |
+|---|---|
+| `config-version` | Shop file schema version. Leave it at `1`. |
+| `title` | The menu title. |
+| `icon`, `description` | The info button's icon and description lines (shown when the shop has no categories). |
+| `currency` | Default currency for entries. A shop whose default currency is unknown or disabled is skipped. |
+| `open-permission` | Permission needed to open the shop. Checked only when a player runs `/cas open`; console ignores it. |
+| `confirm-at` | Price at or over which a purchase asks "Are you sure?". `0` means use `confirm.default-threshold` from `config.yml`. |
+| `enabled` | `false` closes the shop. |
+| `categories.<id>` | `name`, `icon` and `order` for a category button. With two or more categories the menu shows a category row. |
+| `entries.<id>` | The items for sale, below. |
 
 ### Entry keys
 
-| Key | Required | Meaning |
-|---|---|---|
-| `item` | yes | Either a vanilla Bukkit `Material` (`DIAMOND`) or an ItemsAdder namespaced ID (`craftedsurvival:ruby`). **If the value contains a `:` it is treated as an ItemsAdder ID**, otherwise as a `Material`. This is the only key that differs between vanilla and custom items. |
-| `amount` | yes | Whole number, 1 or greater. The fixed bundle size per transaction. |
-| `buy-price` | no | Number, 0 or greater. **Omit to make the entry sell-only** — a `buy` is then rejected with `entry-not-buyable`. |
-| `sell-price` | no | Number, 0 or greater. **Omit to make the entry buy-only** — a `sell` is then rejected with `entry-not-sellable`. |
-| `display-name` | no | Friendly name used by `%item%` and `%craftedadminshop_name_<id>%`. Defaults to a title-cased material name (`Golden Carrot`), or the ItemsAdder display name. |
+| Key | Meaning |
+|---|---|
+| `category` | Which category the entry is in (required when the shop has categories). |
+| `order` | Position within the category. |
+| `enabled` | `false` hides the entry. |
+| `icon` | `itemsadder:<ns:id>`, `material:<MATERIAL>`, or `icon-data: <base64>` for an exact copy of an item (`ItemStack#serializeAsBytes`). |
+| `icon-amount` | 1-64, the stack size drawn on the icon. |
+| `name`, `lore` | What the player sees. MiniMessage or legacy `&` codes. |
+| `price` | Whole number, 1 to 1,000,000,000. |
+| `currency` | Overrides the shop's currency for this entry. |
+| `confirm` | `auto`, `always` or `never`. See [Confirming](#confirming-a-purchase). |
+| `buy-permission` | Permission needed to buy. Without it the entry shows as Locked. |
+| `hide-when-locked` | `true` hides the entry from players who lack `buy-permission`. |
+| `preview-command` | A console command for the "Try it on" button on the preview screen. `{player}` is the viewer's name. |
+| `one-time` / `owned-permission` | Mark an entry as one-time without a `permission` grant: `one-time: true` with `owned-permission: <node>` (the node whose presence means "owned"). |
+| `limits` | See [Limits](#limits). |
+| `grants` | What the player receives, applied in order. At least one is required. |
 
-At least one of `buy-price` / `sell-price` must be present.
+### Grant types
 
-### Entry ID rules
+| `type` | Fields | Effect | One-time? |
+|---|---|---|---|
+| `item` | `item`: `itemsadder:<ns:id>` or `material:<M>`; or `item-data: <base64>` (`ItemStack#serializeAsBytes`, an exact copy). `amount`: 1-2304. | Added to the inventory. Space is checked before anything is charged. | no |
+| `permission` | `node` (`a-z 0-9 . _ -`, up to 128 characters). `context`: `server` (default) or `global`. | LuckPerms: sets the node to true, with `server=<server-context>` unless `context: global`. | **yes** |
+| `crate-ownership` | `reward-id` | Runs the console command `cca grant {player} <reward-id>` so a crates plugin that understands it treats the reward as owned. | no |
+| `command` | `command` (run as console; `{player}` is the name, `{uuid}` the UUID). `space`: free slots needed, 0-36. | Dispatched as console. A player name is only substituted if it is a valid Minecraft or Floodgate name; otherwise the grant fails before it runs. | no |
+| `currency` | `currency` (a `virtual` or `craftedeconomy` id), `amount` of at least 1 | Pays that currency to the player. | no |
 
-- The config key **is** the entry ID, and it is matched case-insensitively. `Diamonds20` and
-  `diamonds20` are the same entry; two entries whose IDs differ only by case are a conflict and the
-  second is skipped.
-- Not to be confused with an ItemsAdder namespaced ID, which is the *value* of `item`.
+Grants run in order. If the **first** grant fails before anything was given, the player is refunded in full and the
+purchase is marked `REFUNDED`. If a **later** grant fails, something has already been given, so the plugin does not
+refund (that could duplicate); the purchase goes to `REVIEW`, the player is told, online staff with
+`craftedadminshop.admin.review` are alerted, and you settle it with `/cas resolve`.
 
-### Validation
+### One-time entries and ownership
 
-Every entry is validated on load. An entry is **skipped with a console warning** — and thereafter
-behaves as if it were never configured (`unknown-entry`) — if:
+An entry is **one-time** when it has a `permission` grant, or when it sets `one-time: true` with an `owned-permission`.
+A one-time entry is never sold to a player who owns it, asks "Are you sure?" under `confirm: auto`, and shows
+**Owned** in the menu (a click then only previews).
 
-- `amount` is missing, not a whole number, or below 1
-- a price is present but not a number, or is negative
-- neither price is present
-- `item` is missing, is not a real material, or is a material that cannot exist as an item (`AIR`, `WATER`)
-- `item` looks like an ItemsAdder ID but is not a valid `namespace:id`
-- its ID collides with an earlier entry, case-insensitively
+Ownership means LuckPerms answers true for that exact node in the current contexts. A wildcard held by staff (`*`, or
+`some.node.*`) does not count as owning the specific item. A purchase in flight also counts as owned, so a second click
+before LuckPerms catches up is refused.
 
-The rest of the file still loads and the plugin still enables. The console reports how many entries
-loaded, how many were skipped, how many are waiting on ItemsAdder, and how many are inactive.
+### Limits
 
-### Auto-merge
+```yaml
+limits:
+  player: { total: 3, day: 1, week: 0, month: 0 }   # per player
+  global: { total: 100, day: 0, week: 0, month: 0 } # across all players
+```
 
-On every startup and reload, the `config.yml` bundled in the jar is merged into yours:
+- `total` counts all time; `day`, `week` and `month` use `timezone` (ISO weeks, resetting at 00:00).
+- `0` or a missing value means no limit. Negative values make the entry invalid.
+- Limits are counted from the purchase log, not a separate counter, so they cannot drift. Failed and refunded
+  purchases do not count; completed, in-progress and in-review ones do.
+- A global limit is shared stock: when it is gone, the entry shows "Sold out".
+- `/cas limits reset <player> <shop> <entry>` makes a player's past purchases of that entry stop counting.
+- Holders of `craftedadminshop.bypass.limits` ignore limits.
+- A player whose limit data has not finished loading after joining gets "your shop data is still loading" on limited
+  entries only.
 
-- keys you are missing are **added**, with their explanatory comments
-- every value you have set is **preserved**
-- every comment you have written is **preserved**
-- keys you added that the plugin does not know about are **left alone**
-- the `shop-entries` section is **never touched** — an example entry you deleted stays deleted
+### Confirming a purchase
 
-`messages.yml` follows the same rules (it has no protected section, since all of its keys are
-plugin-defined).
+`confirm` on an entry decides whether buying asks "Are you sure?" first:
+
+- `auto` (default): confirm if the entry is one-time, or if `price` is at or over the shop's `confirm-at`. When the
+  shop's `confirm-at` is `0` it uses `confirm.default-threshold` from `config.yml`. When both are `0`, only one-time
+  entries confirm.
+- `always`: always confirm.
+- `never`: never confirm.
+
+The confirm screen holds the price and catalogue version it was opened with. If anything changed (a reload, a price
+edit) the click is refused with "That item just changed" and the player is sent back to the shop.
+
+### Validation and reloading
+
+On load and `/cas reload`, everything is parsed first and then swapped in one step; a reload never half-applies.
+
+- A shop file that fails (YAML error, bad id, unknown or disabled default currency) is skipped with a SEVERE log line
+  naming the file. On a reload, that shop's previous copy stays live and `/cas reload` reports the failure.
+- An invalid entry (unknown currency, price under 1 or over 1,000,000,000, no grants, unknown grant type, bad node,
+  amount or category, an `item-data` that does not decode, a negative limit) is skipped with a WARNING naming the shop
+  and entry.
+- Entries whose integration is missing (ItemsAdder for an `itemsadder:` item, LuckPerms for a `permission` grant,
+  CraftedEconomy for its currency) still load, and show as unavailable.
+- After loading there is one INFO line per shop, such as `Shop example: 2 entries, currency money`.
+
+---
+
+## `menus.yml`
+
+The look of the shared menus: the shop frame and its buttons, the "Are you sure?" screen and the preview screen. What
+a shop and its entries are called lives in the shop files; this file is the shared chrome. Every icon has an `icon`
+(an ItemsAdder item, or `""`), a vanilla `fallback` material used when ItemsAdder or that item is missing, a `name`
+and a `lore` list. The bundled `itemsadder:craftedui:*` icon ids come from one network's ItemsAdder kit; on a server
+without them the vanilla fallbacks are shown, so the menus work as shipped. Placeholders in `<angle brackets>` are filled in by the plugin and are listed beside each icon in
+the file. Prices, balances and shortfalls arrive already coloured, with the currency icon.
+
+Layout:
+
+- A shop menu is `2 + content rows` tall (content rows are at most 4; longer categories page in groups of 28).
+- **Top row:** with two or more categories, the category buttons, centred (the selected one says "Selected").
+  Otherwise slot 4 is the shop info button with the description and the player's balance.
+- **Content rows:** entries fill columns 1 to 7 **from the top-left**, row by row. A short last row stays left-aligned.
+  Columns 0 and 8 and any empty slot are filler.
+- **Button rows are centred:** the category row, the bottom row (previous page, balance, close, next page; only those
+  that apply), and the buttons on the confirm and preview screens. Odd counts sit on the middle column; even counts
+  sit symmetrically with the middle column empty.
+- Every menu action works with a left click or tap. Right-click is a Java shortcut to the preview.
+
+Sections:
+
+| Section | Holds |
+|---|---|
+| `shop.title`, `shop.slots` | The title template (`<shop-title>`) and the info slot |
+| `shop.icons` | `filler`, `prev`, `next`, `close`, `balance`, `info`, `category` |
+| `shop.lines` | The limit line, stock line and "Selected" line |
+| `shop.hints` | Hint lines with a `java` and a `bedrock` wording (`buy`, `owned`, `preview`, `category-other`). An empty line means no hint. |
+| `shop.states` | The lore block added after an entry's own lore for each state: `available`, `owned`, `cant-afford`, `limit`, `sold-out`, `locked`, `unavailable` |
+| `confirm` | Title, rows, slots and the `filler`, `confirm`, `preview`, `cancel` icons, plus the confirm hint |
+| `preview` | Title, rows, slot and the `filler`, `back`, `try-on` icons |
+
+Entry state blocks can use `<price>`, `<shortfall>`, `<reset>`, `<period>`, `<hint>`, `<limit-lines>` (one line per
+limit) and `<stock-line>`. Lines left empty by a missing limit or stock are dropped. Bedrock players see "Tap" wording
+from the `bedrock` hints.
+
+Nothing in a shop menu can be taken, moved or dropped: every click and drag on the menu is cancelled. While a shop
+menu is open, plain pick-up and place inside the player's own inventory still works; shift-clicks, number keys,
+off-hand swaps, double-click collect and drop keys are blocked there too.
 
 ---
 
 ## `messages.yml`
 
-Every player-visible and operator-visible string lives here. None are hard-coded.
+Every line of chat a player or staff member sees. MiniMessage (`<red>`, `<#ff8800>`) and legacy codes (`&c`) both work
+and can be mixed on one line. `<prefix>` is the prefix at the top of the file; it is not added automatically, so start
+each chat line with it. An empty string (`""`) turns that message off. `<price>`, `<balance>`, `<shortfall>` and
+`<amount>` arrive coloured with the currency icon. Player names are inserted as plain text and cannot inject
+formatting.
 
-### Formatting
+The file is merged on startup, so keys added by an update appear without overwriting your edits. Any message can be
+replaced for Bedrock players by repeating its path under a top-level `bedrock:` section.
 
-Two formats are supported, and you can **mix them on the same line**:
+| Group | Keys |
+|---|---|
+| Standard replies | `prefix`, `no-permission`, `player-only`, `usage`, `unknown-subcommand`, `player-not-online`, `unknown-shop`, `unknown-entry`, `unknown-currency`, `invalid-number`, `reloaded`, `reload-failed`, `command-failed`, `reload.shop-failed` (a failed shop whose old copy stays live), `reload.shop-failed-new` (a failed shop that had no old copy, so it is not live) |
+| Buying | `purchase.success`, `.balance`, `.not-enough`, `.owned`, `.limit-player`, `.limit-player-total`, `.sold-out`, `.inventory-full`, `.busy`, `.locked`, `.changed`, `.loading`, `.unavailable`, `.refunded`, `.review`, `.staff-alert` |
+| Limit periods | `period.day`, `.week`, `.month`, `.total` (used as `<period>`), `reset.format` (`in <time>`) |
+| `/cas open` | `open.unknown-shop`, `.shop-closed`, `.no-access`, `.opened` |
+| `/cas history` | `history.header`, `.line`, `.empty`, `.footer`; `status.COMPLETE`, `.REFUNDED`, `.REVIEW`, `.PENDING`, `.CHARGED`, `.FAILED` |
+| `/cas review`, `/cas resolve` | `review.header`, `.line`, `.empty`, `.footer`; `resolve.refunded`, `.completed`, `.not-in-review`, `.refund-failed`, `.give-items-by-hand` |
+| `/cas currency` | `currency.balance`, `.changed`, `.not-virtual`, `.not-enough` |
+| `/cas limits` | `limits.reset` |
 
-- **MiniMessage** — `<red>text</red>`, `<#ff8800>hex</#ff8800>`, `<bold>`, `<gradient:...>`
-- **Legacy codes** — `&c`, `&l`, `§a`, `&#ff8800`, and the expanded `&x&f&f&8&8&0&0` hex form
-
-Legacy codes are rewritten into MiniMessage before rendering, so `&cCost: <gold>%price%</gold>` works
-exactly as you would expect. To print a literal `<`, escape it as `\<`.
-
-Setting any message to an empty string (`""`) suppresses it entirely.
-
-### Keys
-
-| Key | Sent when | Placeholders |
-|---|---|---|
-| `prefix` | Prepended to every message below. | — |
-| `buy-success` | A purchase completed. | `%amount%` `%item%` `%price%` `%new_balance%` `%currency%` `%id%` `%player%` |
-| `sell-success` | A sale completed. | `%amount%` `%item%` `%price%` `%new_balance%` `%currency%` `%id%` `%player%` |
-| `insufficient-funds` | Buy rejected: cannot afford it. Nothing charged. | `%item%` `%price%` `%balance%` `%shortfall%` `%currency%` `%amount%` `%id%` `%player%` |
-| `inventory-full` | Buy rejected: no room for the whole bundle. Nothing charged, nothing given. | `%item%` `%amount%` `%id%` `%player%` |
-| `not-enough-items` | Sell rejected: the player lacks the full bundle. Nothing removed. | `%item%` `%amount%` `%has%` `%id%` `%player%` |
-| `entry-not-buyable` | The entry exists but has no `buy-price`. | `%id%` `%item%` `%player%` |
-| `entry-not-sellable` | The entry exists but has no `sell-price`. | `%id%` `%item%` `%player%` |
-| `unknown-entry` | The entry ID does not exist, or failed validation on load. | `%id%` `%player%` |
-| `item-unavailable` | The entry's item cannot be resolved: ItemsAdder is missing, still loading, or the item was removed. | `%item%` `%id%` `%player%` |
-| `player-not-found` | The named player is offline or does not exist. | `%player%` |
-| `economy-unavailable` | Vault or its economy provider is missing, or a transaction was refused. | `%player%` `%id%` |
-| `transaction-in-progress` | A second transaction fired for a player while their first was still running. | `%player%` |
-| `reload-success` | `/cas reload` succeeded. | `%entries%` |
-| `reload-failed` | `/cas reload` failed; the previous config stays live. | `%error%` |
-| `no-permission` | The sender lacks the node for that sub-command. | — |
-| `player-only` | Reserved. No current sub-command requires player context. | — |
-| `usage-root`, `usage-buy`, `usage-sell`, `usage-reload` | The command was malformed. | — |
-| `placeholder-na` | Returned by `%craftedadminshop_*%` for an unknown entry or a missing price. Keep this plain text. | — |
-
-Failure messages are sent to the player **and** echoed to whoever dispatched the command, so the
-player learns why their click did nothing and the console keeps a record. Success messages go to the
-player only; use `settings.log-transactions` for the console record.
+The comment above each key in the file lists the placeholders it accepts, for example `purchase.success` takes
+`<item>` and `<price>`.
 
 ---
 
-## The sell item-match rule
+## PlaceholderAPI
 
-**This is the rule that stops players selling valuable items at plain-item prices. Read it.**
-
-**A vanilla entry accepts only plain, unmodified stacks of exactly that material.** A stack is
-compared against a freshly created one, which rejects, in a single comparison:
-
-- custom display names
-- lore
-- enchantments
-- attribute modifiers
-- custom model data
-- damage, on damageable items
-- unbreakable flags
-- any other metadata, including kinds added by future Minecraft versions
-
-It additionally rejects **ItemsAdder items**, even when they are built on the same base material. A
-custom item that uses `PAPER` as its base can never be consumed by a vanilla `PAPER` entry.
-
-**An ItemsAdder entry matches purely on the namespaced ID.** The "plain" checks are not applied,
-because ItemsAdder items legitimately carry model data and lore. An ItemsAdder entry can never
-consume a plain vanilla stack of its base material either.
-
-A consequence worth knowing: materials that inherently carry metadata — potions, enchanted books,
-fireworks — are not suitable as vanilla entries, because no such stack is ever "plain". Use an
-ItemsAdder entry for those.
-
-Only the 36 main inventory slots participate in a buy or a sell. Armour and the off-hand are never
-filled by a purchase, and never drained by a sale.
-
-## Transaction safety
-
-The step order in each transaction is a safety property, not an implementation detail.
-
-**Buy:** resolve the item → check inventory space → check funds → withdraw → give.
-Nothing is charged until the whole bundle is known to fit; nothing is given until the money is known
-to have left. Partial bundles are never handed out, and overflow is never dropped on the ground. If
-the give somehow fails after a successful withdrawal, the inventory is rolled back and the money is
-refunded.
-
-**Sell:** verify the full bundle is held → remove it → deposit.
-Nothing is paid until the items are gone. The removal is computed against a detached copy and only
-written back once it is known to succeed, so a shortfall discovered midway cannot half-drain an
-inventory. If the deposit fails, the items are returned.
-
-Each player holds a short in-memory **transaction lock**, so a rapid double-click in the GUI — which
-dispatches the console command twice — cannot interleave two transactions. The second is rejected
-with `transaction-in-progress`. All inventory and economy mutation happens on the main thread.
-
----
-
-## Integrations
-
-### Vault — required for transactions
-
-CraftedAdminShop reads balances, withdraws and deposits **only** through the Vault `Economy` service.
-It never references a concrete economy plugin. Whatever provider you have registered with Vault is
-what it uses.
-
-If Vault or its economy provider is absent, the plugin still enables and every buy and sell is
-rejected cleanly with `economy-unavailable`. Availability is re-checked before every transaction, so
-a provider that disappears mid-session degrades gracefully rather than throwing.
-
-### PlaceholderAPI — optional
-
-Registers the expansion `craftedadminshop`. Entry IDs are case-insensitive and may contain
-underscores.
+Needs PlaceholderAPI. The expansion is `craftedadminshop`. An offline or unknown player or shop gives an empty string
+(or `0` for plain numbers).
 
 | Placeholder | Returns |
 |---|---|
-| `%craftedadminshop_buyprice_<entryId>%` | The entry's buy price, or `placeholder-na` if it is not buyable. |
-| `%craftedadminshop_sellprice_<entryId>%` | The entry's sell price, or `placeholder-na` if it is not sellable. |
-| `%craftedadminshop_amount_<entryId>%` | The bundle size. |
-| `%craftedadminshop_name_<entryId>%` | The entry's display name. |
-
-An unknown entry yields `placeholder-na` (default `N/A`). If PlaceholderAPI is absent, registration
-is skipped and the plugin logs a single info line.
-
-### ItemsAdder — optional
-
-Set an entry's `item` to a `namespace:id` to trade a custom item. Buying gives clones of the
-registered custom item; selling matches strictly by namespaced ID.
-
-ItemsAdder registers its items **asynchronously, after the server has started**, so a custom item
-legitimately does not resolve while this plugin is enabling. Such entries are therefore never
-condemned at enable time: they are deferred, and re-checked when ItemsAdder fires
-`ItemsAdderLoadDataEvent` — which also covers `/iareload` and `/iazip`.
-
-If ItemsAdder is **not installed**, entries referencing it are reported as inactive at load, and any
-attempt to use one is rejected with `item-unavailable`. The plugin never falls back to the base
-material, and never charges for an item it cannot deliver. Vanilla entries continue to work normally.
-
-The ItemsAdder API is a compile-time-only dependency and is never shaded into the jar. All calls into
-it are isolated behind a wrapper that is loaded only once ItemsAdder is confirmed enabled, so no
-`dev.lone.*` class is ever touched on a server without it.
+| `%craftedadminshop_balance_<currency>%` | The player's balance, formatted with the currency icon |
+| `%craftedadminshop_balance_raw_<currency>%` | The player's balance as a plain number |
+| `%craftedadminshop_owned_<shop>_<entry>%` | `yes` or `no`: does the player own it |
+| `%craftedadminshop_bought_<shop>_<entry>%` | How many times the player has bought it (counted total). Counted only for entries with a per-player limit; `0` otherwise |
+| `%craftedadminshop_left_<shop>_<entry>_<day\|week\|month\|total>%` | The player's remaining limit for that period; `-1` when unlimited |
+| `%craftedadminshop_price_<shop>_<entry>%` | The entry's price, formatted with the currency icon |
+| `%craftedadminshop_stock_<shop>_<entry>%` | The remaining global stock; `-1` when unlimited |
 
 ---
 
+## Data and logs
+
+- **`plugins/CraftedAdminShop/data.db`**: a SQLite database with the purchase table (every purchase and its status:
+  `PENDING`, `CHARGED`, `COMPLETE`, `REFUNDED`, `REVIEW`, `FAILED`) and the balances and ledger of any virtual
+  currencies. It uses the server's own SQLite driver, runs on its own thread so it never lags the server, and is
+  migrated automatically on start. Back it up like any other plugin data. It is local to one server; there is no
+  cross-server sharing.
+- **`plugins/CraftedAdminShop/logs/purchases-YYYY-MM-DD.log`**: one line per finished purchase, such as
+  `Purchase #123 COMPLETE: Steve bought example/bread for 5 money`. Files older than `logging.keep-days` are removed at
+  startup.
+- **Restarts mid-purchase.** On a stop the plugin waits up to five seconds for purchases in flight. At the next start,
+  any purchase still `PENDING` or `CHARGED` is moved to `REVIEW` for staff.
+
+If the database is down, purchases that need it are refused before anything is taken.
+
 ## Building from source
 
-Needs JDK 21 or newer and Maven.
+Needs JDK 25 and Maven. CraftedEconomy 1.3.0 is a compile-time dependency that is not on a public repository, so
+install it into your local Maven repository first:
 
 ```bash
-mvn -B package
+./scripts/setup-deps.sh   # installs CraftedEconomy 1.3.0 to ~/.m2 (needs the CraftedEconomy repo cloned next to this one)
+./check.sh                # compile, unit tests and package
 ```
 
-Produces `target/CraftedAdminShop-<version>.jar`. Vault, PlaceholderAPI and ItemsAdder are all
-`provided` scope; none are bundled. The ItemsAdder API comes from JitPack
-(`com.github.LoneDev6:api-itemsadder`).
+`check.sh` produces `target/CraftedAdminShop-<version>.jar`. The other integrations (ItemsAdder, LuckPerms,
+PlaceholderAPI, floodgate, Paper) are `provided` scope and are never bundled.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

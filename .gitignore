@@ -33,3 +33,9 @@ desktop.ini
 
 # Logs
 *.log
+.claude/ledger/
+.claude/worktrees/
+.claude/testing/
+*.class
+*:Zone.Identifier
+*.db
