@@ -226,7 +226,8 @@ public final class CasCommand implements TabExecutor {
             case ReloadOutcome.Failed failed -> c.send("reload-failed");
             case ReloadOutcome.Reloaded ok -> {
                 for (ReloadOutcome.ShopFailure failure : ok.shopFailures()) {
-                    c.send("reload.shop-failed", Placeholder.unparsed("shop", failure.shop()),
+                    c.send(failure.keptPrevious() ? "reload.shop-failed" : "reload.shop-failed-new",
+                            Placeholder.unparsed("shop", failure.shop()),
                             Placeholder.unparsed("reason", failure.reason()));
                 }
                 c.send("reloaded");

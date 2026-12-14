@@ -183,6 +183,7 @@ final class Bootstrap {
         money = MoneyGateways.craftedEconomy(plugin, plugin.getServer(), log);
         ensureAccounts(settings());
         luckPerms = LuckPermsGateway.connect(plugin.getServer(), log);
+        LuckPermsGateway.warnIfContextDiffers(luckPerms, settings().serverContext(), log);
         BedrockCheck bedrock = BedrockCheck.connect(plugin.getServer(), log);
         PlaceholderText.useLogger(log);
 
@@ -279,15 +280,17 @@ final class Bootstrap {
             warmGlyphs();
         });
         followUp("checking the CraftedEconomy accounts", () -> ensureAccounts(next.settings()));
+        followUp("comparing server-context with LuckPerms",
+                () -> LuckPermsGateway.warnIfContextDiffers(luckPerms, next.settings().serverContext(), log));
         followUp("re-reading the limit counts", () -> sessions.reloadAll(onlineIds()));
         followUp("redrawing open shop menus", () -> menus.redrawAll(result.generation()));
 
         List<ReloadOutcome.ShopFailure> failures = new ArrayList<>();
         for (String shop : result.keptPrevious()) {
-            failures.add(new ReloadOutcome.ShopFailure(shop, reason(report, shop)));
+            failures.add(new ReloadOutcome.ShopFailure(shop, reason(report, shop), true));
         }
         for (String shop : result.failedWithoutPrevious()) {
-            failures.add(new ReloadOutcome.ShopFailure(shop, reason(report, shop)));
+            failures.add(new ReloadOutcome.ShopFailure(shop, reason(report, shop), false));
         }
         log.info("Reloaded: " + result.shopCount() + " shop(s), " + next.settings().currencies().size()
                 + " currency definition(s); " + failures.size() + " shop file(s) failed.");

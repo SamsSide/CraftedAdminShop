@@ -613,11 +613,11 @@ class CasArgsTest {
         run(ok, "reload");
         assertEquals(List.of("reloaded"), ok.sent);
 
-        nextReload = new ReloadOutcome.Reloaded(List.of(new ReloadOutcome.ShopFailure("a", "bad"),
-                new ReloadOutcome.ShopFailure("b", "worse")));
+        nextReload = new ReloadOutcome.Reloaded(List.of(new ReloadOutcome.ShopFailure("a", "bad", true),
+                new ReloadOutcome.ShopFailure("b", "worse", false)));
         FakeCaller partial = console();
         run(partial, "reload");
-        assertEquals(List.of("reload.shop-failed", "reload.shop-failed", "reloaded"), partial.sent);
+        assertEquals(List.of("reload.shop-failed", "reload.shop-failed-new", "reloaded"), partial.sent);
 
         nextReload = new ReloadOutcome.Failed();
         FakeCaller failed = console();

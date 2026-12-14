@@ -59,8 +59,8 @@ Vault is no longer used. DeluxeMenus is no longer needed.
 2. Put it in your server's `plugins/` folder, alongside whichever soft dependencies you use.
 3. Start the server. The plugin creates `config.yml`, `messages.yml`, `menus.yml` and a `shops/` folder with
    `shops/example.yml`.
-4. Open `config.yml` and set up your currencies (see [Currencies](#currencies)). Set `server-context` if you use
-   LuckPerms.
+4. Open `config.yml` and set up your currencies (see [Currencies](#currencies)). If you use LuckPerms, set
+   `server-context` to your LuckPerms server name (the shipped default is `redsmp`).
 5. Open the example shop in-game as an operator or from the console: `/cas open example <your name>`.
 6. Copy `shops/example.yml` to make your own shops, edit them, and run `/cas reload`.
 
@@ -97,7 +97,7 @@ what the sender may run. **There is no player command.**
 | Command | Permission | What it does |
 |---|---|---|
 | `/cas open <shop> <player> [category]` | `craftedadminshop.admin.open` | Opens that shop for an online player, optionally on a category. This is what NPCs run, as console. When sent by console it ignores the shop's `open-permission`; a player sender must also hold it. |
-| `/cas reload` | `craftedadminshop.admin.reload` | Reloads `config.yml`, `messages.yml`, `menus.yml`, every shop file and every currency. All or nothing: a shop that fails to load keeps its previous copy live and is reported. The database is untouched. |
+| `/cas reload` | `craftedadminshop.admin.reload` | Reloads `config.yml`, `messages.yml`, `menus.yml`, every shop file and every currency. All or nothing: a shop that fails to load keeps its previous copy live and is reported (`reload.shop-failed`); a new shop that fails is reported with `reload.shop-failed-new`. The database is untouched. |
 | `/cas history <player> [page]` | `craftedadminshop.admin.history` | The player's purchases, newest first, 10 a page: id, date, shop and entry, price, status. |
 | `/cas review [page]` | `craftedadminshop.admin.review` | Lists purchases waiting for a staff check (status `REVIEW`), 10 a page. |
 | `/cas resolve <purchaseId> <refund\|complete>` | `craftedadminshop.admin.review` | Settles one purchase in review: `refund` gives the player their payment back, `complete` marks it done after you have checked the grant. |
@@ -136,7 +136,7 @@ config-version: 3
 # LuckPerms "server" context used for permission grants and ownership checks.
 # Every permission this plugin grants is set with server=<this value>.
 # Blank = permission grants unavailable (one error logged at startup).
-server-context: survival
+server-context: redsmp
 
 # Time zone for daily, weekly and monthly limits. Weeks are ISO weeks (Monday to
 # Sunday); every period resets at 00:00 in this zone. Unknown zone = UTC + warning.
@@ -196,7 +196,7 @@ The jar's `config.yml` writes each sound event on its own lines with a comment; 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `server-context` | your server's name | LuckPerms `server` context for permission grants and ownership. Set it to your own server's LuckPerms context name. |
+| `server-context` | `redsmp` | LuckPerms `server` context for permission grants and ownership. `redsmp` is only the shipped default: set it to your own LuckPerms server name (`server:` in LuckPerms' `config.yml`). When the two differ, the console logs a warning at startup and on `/cas reload` (`server-context 'X' differs from LuckPerms' server name 'Y': permission grants will not show as owned here.`), because a granted entry would never count as owned on that server. |
 | `timezone` | `Europe/London` | Zone used to decide when a day, week or month limit resets. |
 | `click-cooldown-ms` | `300` | Minimum gap between entry clicks per player (0-2000, clamped). |
 | `purchase-timeout-seconds` | `10` | How long an async charge or grant may take before the purchase goes to review (3-60, clamped). |
@@ -482,7 +482,8 @@ On load and `/cas reload`, everything is parsed first and then swapped in one st
 The look of the shared menus: the shop frame and its buttons, the "Are you sure?" screen and the preview screen. What
 a shop and its entries are called lives in the shop files; this file is the shared chrome. Every icon has an `icon`
 (an ItemsAdder item, or `""`), a vanilla `fallback` material used when ItemsAdder or that item is missing, a `name`
-and a `lore` list. Placeholders in `<angle brackets>` are filled in by the plugin and are listed beside each icon in
+and a `lore` list. The bundled `itemsadder:craftedui:*` icon ids come from one network's ItemsAdder kit; on a server
+without them the vanilla fallbacks are shown, so the menus work as shipped. Placeholders in `<angle brackets>` are filled in by the plugin and are listed beside each icon in
 the file. Prices, balances and shortfalls arrive already coloured, with the currency icon.
 
 Layout:
@@ -513,8 +514,9 @@ Entry state blocks can use `<price>`, `<shortfall>`, `<reset>`, `<period>`, `<hi
 limit) and `<stock-line>`. Lines left empty by a missing limit or stock are dropped. Bedrock players see "Tap" wording
 from the `bedrock` hints.
 
-Nothing in any menu can be taken, moved or dropped by any click type: clicks, drags, shift-clicks, number keys,
-off-hand swaps, double-click collect and drop keys are all cancelled while a shop menu is open.
+Nothing in a shop menu can be taken, moved or dropped: every click and drag on the menu is cancelled. While a shop
+menu is open, plain pick-up and place inside the player's own inventory still works; shift-clicks, number keys,
+off-hand swaps, double-click collect and drop keys are blocked there too.
 
 ---
 
@@ -531,7 +533,7 @@ replaced for Bedrock players by repeating its path under a top-level `bedrock:` 
 
 | Group | Keys |
 |---|---|
-| Standard replies | `prefix`, `no-permission`, `player-only`, `usage`, `unknown-subcommand`, `player-not-online`, `unknown-shop`, `unknown-entry`, `unknown-currency`, `invalid-number`, `reloaded`, `reload-failed`, `command-failed`, `reload.shop-failed` |
+| Standard replies | `prefix`, `no-permission`, `player-only`, `usage`, `unknown-subcommand`, `player-not-online`, `unknown-shop`, `unknown-entry`, `unknown-currency`, `invalid-number`, `reloaded`, `reload-failed`, `command-failed`, `reload.shop-failed` (a failed shop whose old copy stays live), `reload.shop-failed-new` (a failed shop that had no old copy, so it is not live) |
 | Buying | `purchase.success`, `.balance`, `.not-enough`, `.owned`, `.limit-player`, `.limit-player-total`, `.sold-out`, `.inventory-full`, `.busy`, `.locked`, `.changed`, `.loading`, `.unavailable`, `.refunded`, `.review`, `.staff-alert` |
 | Limit periods | `period.day`, `.week`, `.month`, `.total` (used as `<period>`), `reset.format` (`in <time>`) |
 | `/cas open` | `open.unknown-shop`, `.shop-closed`, `.no-access`, `.opened` |
@@ -555,7 +557,7 @@ Needs PlaceholderAPI. The expansion is `craftedadminshop`. An offline or unknown
 | `%craftedadminshop_balance_<currency>%` | The player's balance, formatted with the currency icon |
 | `%craftedadminshop_balance_raw_<currency>%` | The player's balance as a plain number |
 | `%craftedadminshop_owned_<shop>_<entry>%` | `yes` or `no`: does the player own it |
-| `%craftedadminshop_bought_<shop>_<entry>%` | How many times the player has bought it (counted total) |
+| `%craftedadminshop_bought_<shop>_<entry>%` | How many times the player has bought it (counted total). Counted only for entries with a per-player limit; `0` otherwise |
 | `%craftedadminshop_left_<shop>_<entry>_<day\|week\|month\|total>%` | The player's remaining limit for that period; `-1` when unlimited |
 | `%craftedadminshop_price_<shop>_<entry>%` | The entry's price, formatted with the currency icon |
 | `%craftedadminshop_stock_<shop>_<entry>%` | The remaining global stock; `-1` when unlimited |

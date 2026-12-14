@@ -37,6 +37,39 @@ public interface LuckPermsGateway {
      */
     CompletableFuture<Boolean> grant(UUID player, String node, boolean global, String serverContext);
 
+    /** LuckPerms' own server name ({@code server:} in its config), or null when it can't say. */
+    String serverName();
+
+    /**
+     * The console warning for a {@code server-context} that differs from LuckPerms' server name, or empty when they
+     * match (case-insensitively, as LuckPerms compares context values), when the context is blank (Settings already
+     * warns about that) or when LuckPerms gave no name. Grants go to {@code server=<serverContext>}, but LuckPerms
+     * here checks {@code server=<its name>}, so a granted entry would never show as owned on this server.
+     */
+    static Optional<String> contextMismatch(String serverContext, String luckPermsServer) {
+        if (serverContext == null || serverContext.isBlank() || luckPermsServer == null
+                || luckPermsServer.isBlank() || serverContext.trim().equalsIgnoreCase(luckPermsServer.trim())) {
+            return Optional.empty();
+        }
+        return Optional.of("server-context '" + serverContext.trim() + "' differs from LuckPerms' server name '"
+                + luckPermsServer.trim() + "': permission grants will not show as owned here.");
+    }
+
+    /** Logs {@link #contextMismatch} as one WARNING when LuckPerms is hooked; a failing name lookup is logged too. */
+    static void warnIfContextDiffers(Optional<LuckPermsGateway> gateway, String serverContext, Logger logger) {
+        if (gateway.isEmpty()) {
+            return;
+        }
+        String name;
+        try {
+            name = gateway.get().serverName();
+        } catch (LinkageError | RuntimeException e) {
+            logger.log(Level.WARNING, "Could not read LuckPerms' server name to compare with server-context.", e);
+            return;
+        }
+        contextMismatch(serverContext, name).ifPresent(logger::warning);
+    }
+
     /**
      * The LuckPerms gateway, or empty (with one log line) when LuckPerms is absent or can't be hooked. Empty means
      * permission entries are unavailable.

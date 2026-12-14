@@ -75,7 +75,7 @@ class MessagesTest {
         Set<String> keys = Set.of(
                 "prefix", "no-permission", "player-only", "usage", "unknown-subcommand", "player-not-online",
                 "unknown-shop", "unknown-entry", "unknown-currency", "invalid-number", "reloaded", "reload-failed",
-                "reload.shop-failed", "command-failed",
+                "reload.shop-failed", "reload.shop-failed-new", "command-failed",
                 "purchase.success", "purchase.balance", "purchase.not-enough", "purchase.owned",
                 "purchase.limit-player", "purchase.limit-player-total", "purchase.sold-out",
                 "purchase.inventory-full", "purchase.busy", "purchase.locked", "purchase.changed",
@@ -112,5 +112,7 @@ class MessagesTest {
                 bundled.getString("limits.reset"));
         assertEquals("<prefix><red>Shop <white><shop></white> didn't load: <reason>. The old copy is still live.",
                 bundled.getString("reload.shop-failed"));
+        assertEquals("<prefix><red>Shop <white><shop></white> didn't load: <reason>.",
+                bundled.getString("reload.shop-failed-new"));
     }
 }

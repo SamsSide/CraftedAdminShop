@@ -595,6 +595,11 @@ final class PurchaseFakes {
         }
 
         @Override
+        public String serverName() {
+            return "test";
+        }
+
+        @Override
         public CompletableFuture<Boolean> grant(UUID player, String node, boolean global, String serverContext) {
             granted.add(node + (global ? "" : " server=" + serverContext));
             return answer.apply(node);

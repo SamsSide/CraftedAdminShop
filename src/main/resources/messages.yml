@@ -45,6 +45,8 @@ command-failed: '<prefix><red>That didn''t work: the database didn''t answer. Ch
 reload:
   # <shop>, <reason>
   shop-failed: "<prefix><red>Shop <white><shop></white> didn't load: <reason>. The old copy is still live."
+  # A shop file that failed and had no previous copy, so the shop is not live. <shop>, <reason>.
+  shop-failed-new: "<prefix><red>Shop <white><shop></white> didn't load: <reason>."
 
 # ── Buying ──────────────────────────────────────────────────────────────────
 purchase:

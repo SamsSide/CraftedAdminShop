@@ -45,6 +45,11 @@ final class LuckPermsHook implements LuckPermsGateway {
     }
 
     @Override
+    public String serverName() {
+        return luckPerms.getServerName();
+    }
+
+    @Override
     public boolean owns(Player player, String node, boolean global) {
         if (player == null || node == null || node.isBlank()) {
             return false;

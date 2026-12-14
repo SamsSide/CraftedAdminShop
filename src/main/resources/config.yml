@@ -38,7 +38,7 @@ confirm:
   # at least this much. 0 = only one-time items (cosmetics, tags) ask.
   default-threshold: 0
 
-# The shared menu sound set, the same on every Crafted Survival menu. Sounds play
+# The shared menu sound set, so every menu sounds the same. Sounds play
 # only to the player who clicked (never the room), at the player's own sound
 # volume. One sound per click: a buy plays 'success' or 'error' instead of 'click'.
 # Filler and empty slots are silent. Per event:
