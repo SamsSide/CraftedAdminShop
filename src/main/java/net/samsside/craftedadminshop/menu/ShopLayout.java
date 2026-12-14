@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.menu;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -106,6 +107,22 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
     /** {@code count} buttons centred in chest row {@code row} by Sam's rule (1 → column 4; 2 → 3, 5; 3 → 3–5 …). */
     public static List<Integer> centredRow(int row, int count) {
         return Centring.place(row(row), Math.min(9, count));
+    }
+
+    /**
+     * Named slots that share a slot with an earlier name, as {@code "a and b share slot N"}, in map order. Empty when
+     * every slot is different.
+     */
+    public static List<String> collisions(Map<String, Integer> named) {
+        Map<Integer, String> seen = new HashMap<>();
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> slot : named.entrySet()) {
+            String earlier = seen.putIfAbsent(slot.getValue(), slot.getKey());
+            if (earlier != null) {
+                out.add(earlier + " and " + slot.getKey() + " share slot " + slot.getValue());
+            }
+        }
+        return out;
     }
 
     /** True when {@code slot} exists in a menu of {@code size} slots. */

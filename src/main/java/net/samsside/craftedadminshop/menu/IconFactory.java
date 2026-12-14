@@ -117,10 +117,18 @@ final class IconFactory {
         return Optional.of(base);
     }
 
-    /** A menus.yml button: its icon dressed with its name and lore, filled with {@code tags}. */
+    /** A menus.yml button: its icon dressed with its name and lore, filled with {@code tags}; no hint line. */
     ItemStack button(IconSpec look, String where, TagResolver tags) {
+        return button(look, where, tags, "");
+    }
+
+    /**
+     * As {@link #button(IconSpec, String, TagResolver)}, with {@code <hint>} lore lines filled with the viewer's
+     * {@code hint} (dropped when it is empty).
+     */
+    ItemStack button(IconSpec look, String where, TagResolver tags, String hint) {
         List<Component> lore = new ArrayList<>();
-        for (String line : look.lore()) {
+        for (String line : HintLines.expand(look.lore(), hint)) {
             lore.add(TextUtil.render(line, tags));
         }
         return dress(fromSpec(look, "menus.yml " + where), TextUtil.render(look.name(), tags), lore);

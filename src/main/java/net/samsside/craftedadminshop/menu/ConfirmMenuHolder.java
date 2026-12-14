@@ -22,8 +22,8 @@ public final class ConfirmMenuHolder extends BaseMenuHolder {
     private boolean submitted;
 
     ConfirmMenuHolder(UUID viewer, String shopId, String entryId, long renderedPrice, String currencyId,
-                      int generation, String categoryId, int page, Map<Integer, Action> actions) {
-        super(viewer, generation);
+                      int generation, String categoryId, int page, Map<Integer, Action> actions, long openedAt) {
+        super(viewer, generation, openedAt);
         this.shopId = shopId;
         this.entryId = entryId;
         this.renderedPrice = renderedPrice;

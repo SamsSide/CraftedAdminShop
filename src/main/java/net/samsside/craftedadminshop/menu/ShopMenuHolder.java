@@ -43,8 +43,8 @@ public final class ShopMenuHolder extends BaseMenuHolder {
     private Component title;
     private final Map<Integer, Action> actions = new HashMap<>();
 
-    ShopMenuHolder(UUID viewer, String shopId, String categoryId, int page, int generation) {
-        super(viewer, generation);
+    ShopMenuHolder(UUID viewer, String shopId, String categoryId, int page, int generation, long openedAt) {
+        super(viewer, generation, openedAt);
         this.shopId = shopId;
         this.categoryId = categoryId;
         this.page = page;

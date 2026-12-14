@@ -17,6 +17,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,7 +55,8 @@ final class PreviewMenu {
 
         ItemStack[] items = new ItemStack[size];
         Map<Integer, PreviewMenuHolder.Action> actions = new HashMap<>();
-        items[menus.slot(spec, "item", DEFAULT_ITEM, size)] = shown(player, shop.get(), entry);
+        int itemSlot = menus.slot(spec, "item", DEFAULT_ITEM, size);
+        items[itemSlot] = shown(player, shop.get(), entry);
 
         List<PreviewMenuHolder.Action> buttons = new ArrayList<>();
         buttons.add(PreviewMenuHolder.Action.BACK);
@@ -62,6 +64,12 @@ final class PreviewMenu {
             buttons.add(PreviewMenuHolder.Action.TRY_ON);
         }
         List<Integer> slots = ShopLayout.centredRow(rows - 1, buttons.size());
+        Map<String, Integer> named = new LinkedHashMap<>();
+        named.put("item", itemSlot);
+        for (int i = 0; i < buttons.size(); i++) {
+            named.put(buttons.get(i) == PreviewMenuHolder.Action.BACK ? "back" : "try-on", slots.get(i));
+        }
+        menus.warnCollisions("preview", named);
         for (int i = 0; i < buttons.size(); i++) {
             String icon = buttons.get(i) == PreviewMenuHolder.Action.BACK ? "back" : "try-on";
             items[slots.get(i)] = menus.icons().button(spec.icon(icon), "preview.icons." + icon, tags);
@@ -75,7 +83,7 @@ final class PreviewMenu {
         }
 
         PreviewMenuHolder holder = new PreviewMenuHolder(player.getUniqueId(), shopId, entryId, generation,
-                categoryId, page, actions);
+                categoryId, page, actions, d.clock().millis());
         Inventory inventory = Bukkit.createInventory(holder, size, TextUtil.render(spec.title(), tags));
         holder.attach(inventory);
         inventory.setContents(items);

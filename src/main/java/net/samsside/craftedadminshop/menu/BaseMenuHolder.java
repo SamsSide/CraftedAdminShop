@@ -15,13 +15,29 @@ public abstract sealed class BaseMenuHolder implements InventoryHolder
         permits ShopMenuHolder, ConfirmMenuHolder, PreviewMenuHolder {
 
     private final UUID viewer;
+    private final long openedAt;
     private Inventory inventory;
     private int generation;
     private long lastClick = Long.MIN_VALUE;
 
-    protected BaseMenuHolder(UUID viewer, int generation) {
+    protected BaseMenuHolder(UUID viewer, int generation, long openedAt) {
         this.viewer = Objects.requireNonNull(viewer, "viewer");
         this.generation = generation;
+        this.openedAt = openedAt;
+    }
+
+    /** When this screen was opened (clock millis). */
+    long openedAt() {
+        return openedAt;
+    }
+
+    /**
+     * False for {@link ClickRules#OPEN_GUARD_MILLIS} after the screen opened: a click meant for the previous screen
+     * (the entry click that opened a confirm screen, a confirm click that reopened the shop) must not land on the
+     * button now under the cursor.
+     */
+    boolean settled(long now) {
+        return ClickRules.settled(openedAt, now, ClickRules.OPEN_GUARD_MILLIS);
     }
 
     public UUID viewer() {

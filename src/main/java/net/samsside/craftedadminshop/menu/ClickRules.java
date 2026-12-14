@@ -37,7 +37,18 @@ final class ClickRules {
             InventoryAction.PLACE_FROM_BUNDLE, InventoryAction.PLACE_ALL_INTO_BUNDLE,
             InventoryAction.PLACE_SOME_INTO_BUNDLE);
 
+    /** Clicks on a screen this soon after it opened are ignored (they were aimed at the screen before it). */
+    static final long OPEN_GUARD_MILLIS = 500;
+
     private ClickRules() {
+    }
+
+    /**
+     * True when a click at {@code now} comes at least {@code guardMillis} after the screen opened at
+     * {@code openedAt}. A clock that stepped back counts as settled (never locks a screen).
+     */
+    static boolean settled(long openedAt, long now, long guardMillis) {
+        return now < openedAt || now - openedAt >= guardMillis;
     }
 
     static Intent entry(ClickType click) {

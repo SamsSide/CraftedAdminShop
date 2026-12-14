@@ -90,9 +90,9 @@ shop:
     limit: "<gray><left> of <white><limit></white> left <period>"
     # <left>: the entry's global stock
     stock: "<gray><white><left></white> left"
-    # The lore line on a category button
+    # The lore line on the selected category button (the others show the
+    # 'category-other' hint below)
     category-selected: "<green>Selected"
-    category-other: "<gray>Click to open"
 
   # Hint lines. A state names one with 'hint'; Bedrock players see the 'bedrock' text.
   # An empty line means no hint.
@@ -106,6 +106,10 @@ shop:
     preview:
       java: "<gray>Right-click to preview"
       bedrock: ""
+    # The lore line on a category button that isn't selected
+    category-other:
+      java: "<gray>Click to open"
+      bedrock: "<gray>Tap to open"
 
   # What an entry's lore looks like after its own name and lore, by state.
   # The lore lines may use: <price> <shortfall> <reset> <period> <hint>, plus the
@@ -182,13 +186,13 @@ confirm:
       fallback: GRAY_STAINED_GLASS_PANE
       name: " "
       lore: []
-    # <price>
+    # <price>; <hint> = the 'confirm' hint below (Java or Bedrock wording)
     confirm:
       icon: "itemsadder:craftedui:btn_confirm"
       fallback: LIME_STAINED_GLASS_PANE
       name: "<green>Buy for <price>"
       lore:
-        - "<gray>Click to confirm."
+        - "<hint>"
     preview:
       icon: "itemsadder:craftedui:btn_preview"
       fallback: SPYGLASS
@@ -201,6 +205,11 @@ confirm:
       name: "<red>Cancel"
       lore:
         - "<gray>Back to the shop."
+  # Hint lines; Bedrock players see the 'bedrock' text. An empty line means no hint.
+  hints:
+    confirm:
+      java: "<gray>Click to confirm."
+      bedrock: "<gray>Tap to confirm."
 
 # ── Preview ─────────────────────────────────────────────────────────────────
 preview:

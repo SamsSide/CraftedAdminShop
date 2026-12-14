@@ -17,6 +17,8 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -70,14 +72,22 @@ final class ConfirmMenu {
         }
         slots.put(ConfirmMenuHolder.Action.CANCEL, menus.slot(spec, "cancel", DEFAULT_CANCEL, size));
 
-        items[menus.slot(spec, "entry", DEFAULT_ENTRY, size)] = menus.entries().plainIcon(player, shop.get(), entry);
+        int entrySlot = menus.slot(spec, "entry", DEFAULT_ENTRY, size);
+        Map<String, Integer> named = new LinkedHashMap<>();
+        named.put("entry", entrySlot);
+        slots.forEach((action, slot) -> named.put(action.name().toLowerCase(Locale.ROOT), slot));
+        menus.warnCollisions("confirm", named);
+        String hint = HintLines.forViewer(spec, "confirm", menus.bedrock(player));
+
+        items[entrySlot] = menus.entries().plainIcon(player, shop.get(), entry);
         for (Map.Entry<ConfirmMenuHolder.Action, Integer> slot : slots.entrySet()) {
             String icon = switch (slot.getKey()) {
                 case CONFIRM -> "confirm";
                 case PREVIEW -> "preview";
                 case CANCEL -> "cancel";
             };
-            items[slot.getValue()] = menus.icons().button(spec.icon(icon), "confirm.icons." + icon, tags);
+            items[slot.getValue()] = menus.icons().button(spec.icon(icon), "confirm.icons." + icon, tags,
+                    slot.getKey() == ConfirmMenuHolder.Action.CONFIRM ? hint : "");
             actions.put(slot.getValue(), slot.getKey());
         }
         ItemStack filler = menus.icons().button(spec.icon("filler"), "confirm.icons.filler", tags);
@@ -88,7 +98,7 @@ final class ConfirmMenu {
         }
 
         ConfirmMenuHolder holder = new ConfirmMenuHolder(player.getUniqueId(), from.shopId(), entryId, renderedPrice,
-                currency.get().id(), from.generation(), from.categoryId(), from.page(), actions);
+                currency.get().id(), from.generation(), from.categoryId(), from.page(), actions, d.clock().millis());
         Inventory inventory = Bukkit.createInventory(holder, size, TextUtil.render(spec.title(), tags));
         holder.attach(inventory);
         inventory.setContents(items);

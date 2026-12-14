@@ -17,8 +17,8 @@ public final class PreviewMenuHolder extends BaseMenuHolder {
     private long lastTryOn = Long.MIN_VALUE;
 
     PreviewMenuHolder(UUID viewer, String shopId, String entryId, int generation, String categoryId, int page,
-                      Map<Integer, Action> actions) {
-        super(viewer, generation);
+                      Map<Integer, Action> actions, long openedAt) {
+        super(viewer, generation, openedAt);
         this.shopId = shopId;
         this.entryId = entryId;
         this.categoryId = categoryId;

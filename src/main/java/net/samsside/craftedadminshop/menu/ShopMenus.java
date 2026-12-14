@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -279,6 +280,14 @@ public final class ShopMenus implements ShopOpener {
         warnOnce("rows:" + spec.id() + ":" + spec.rows(), "menus.yml " + spec.id() + ".rows " + spec.rows()
                 + " leaves no room for the buttons; using " + MIN_FIXED_ROWS + ".");
         return MIN_FIXED_ROWS;
+    }
+
+    /** One warning per pair of a menu's slots that land on the same slot (only one of them can show). */
+    void warnCollisions(String menuId, Map<String, Integer> named) {
+        for (String clash : ShopLayout.collisions(named)) {
+            warnOnce("collide:" + menuId + ":" + clash, "menus.yml " + menuId + ": " + clash
+                    + "; only one of them shows. Move one in menus.yml.");
+        }
     }
 
     void warnOnce(String key, String message) {

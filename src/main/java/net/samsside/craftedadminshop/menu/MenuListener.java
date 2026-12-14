@@ -2,6 +2,7 @@ package net.samsside.craftedadminshop.menu;
 
 import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.purchase.PurchaseResult;
+import net.samsside.craftedadminshop.shop.Entry;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -10,6 +11,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 
+import java.util.Optional;
 import java.util.logging.Level;
 
 /**
@@ -127,7 +129,10 @@ public final class MenuListener implements Listener {
             }
             return;
         }
-        // The purchase has its own in-flight lock and click cooldown; it gets every buy click.
+        if (!holder.settled(now())) {
+            return; // a click meant for the confirm or preview screen this shop just replaced
+        }
+        // The purchase has its own in-flight lock and click cooldown; it gets every other buy click.
         int generation = holder.generation();
         menus.deps().purchases().attempt(player, holder.shopId(), buy.entryId(), buy.renderedPrice(), generation,
                 false, result -> {
@@ -184,7 +189,17 @@ public final class MenuListener implements Listener {
      * player has a purchase in flight are ignored.
      */
     private void confirm(Player player, ConfirmMenuHolder holder) {
-        if (menus.deps().purchases().isInFlight(player.getUniqueId()) || !holder.submit()) {
+        if (!holder.settled(now()) || menus.deps().purchases().isInFlight(player.getUniqueId())
+                || !holder.submit()) {
+            return; // too soon after the screen opened (the entry click landing twice), or busy, or used
+        }
+        Optional<Entry> current = menus.deps().catalog().entry(holder.shopId(), holder.entryId());
+        if (current.isPresent() && !current.get().currencyId().equals(holder.currencyId())) {
+            // the price shown was in another currency: never charge in one the player didn't see
+            menus.deps().messages().get().send(player, "purchase.changed", menus.bedrock(player));
+            menus.deps().sounds().play(player, SoundEvent.ERROR);
+            menus.later(player, holder, () -> menus.showShop(player, holder.shopId(), holder.categoryId(),
+                    holder.page(), null));
             return;
         }
         menus.deps().purchases().attempt(player, holder.shopId(), holder.entryId(), holder.renderedPrice(),

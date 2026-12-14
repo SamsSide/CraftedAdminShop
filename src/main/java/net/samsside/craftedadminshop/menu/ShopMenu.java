@@ -90,11 +90,15 @@ final class ShopMenu {
         if (layout.infoSlot() >= 0) {
             int slot = menus.slot(spec, "info", DEFAULT_INFO_SLOT, size);
             items[slot] = info(player, shop, spec, common);
+            if (ShopLayout.contentSlots(layout.rows() - 2).contains(slot) || slot >= size - 9) {
+                menus.warnOnce("collide:shop:info:" + slot, "menus.yml shop.slots.info " + slot
+                        + " lies in the entry area or the button row, which cover it. Put it in the top row.");
+            }
         }
         for (int i = 0; i < layout.categorySlots().size(); i++) {
             Category category = categories.get(i);
             boolean selected = category.id().equals(categoryId);
-            items[layout.categorySlots().get(i)] = tab(player, category, selected, spec, frame);
+            items[layout.categorySlots().get(i)] = tab(player, bedrock, category, selected, spec, frame);
             if (!selected) {
                 actions.put(layout.categorySlots().get(i), new ShopMenuHolder.Tab(category.id()));
             }
@@ -151,7 +155,8 @@ final class ShopMenu {
             inventory = reuse.getInventory();
             reopen = false;
         } else {
-            holder = new ShopMenuHolder(player.getUniqueId(), shop.id(), categoryId, layout.page(), generation);
+            holder = new ShopMenuHolder(player.getUniqueId(), shop.id(), categoryId, layout.page(), generation,
+                    d.clock().millis());
             inventory = Bukkit.createInventory(holder, size, title);
             holder.attach(inventory);
             reopen = true;
@@ -182,7 +187,8 @@ final class ShopMenu {
         return IconFactory.dress(stack, TextUtil.render(look.name(), common), lore);
     }
 
-    private ItemStack tab(Player player, Category category, boolean selected, MenuSpec spec, TagResolver frame) {
+    private ItemStack tab(Player player, boolean bedrock, Category category, boolean selected, MenuSpec spec,
+                          TagResolver frame) {
         IconSpec look = spec.icon("category");
         ItemStack stack = category.iconRef() == null || category.iconRef().isBlank()
                 ? menus.icons().fromSpec(look, "menus.yml shop.icons.category")
@@ -194,7 +200,8 @@ final class ShopMenu {
         for (String line : look.lore()) {
             lore.add(TextUtil.render(line, tags));
         }
-        String state = spec.lines().getOrDefault(selected ? "category-selected" : "category-other", "");
+        String state = selected ? spec.lines().getOrDefault("category-selected", "")
+                : HintLines.forViewer(spec, "category-other", bedrock);
         if (!state.isEmpty()) {
             lore.add(TextUtil.render(state, tags));
         }
