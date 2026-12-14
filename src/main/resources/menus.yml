@@ -1,0 +1,230 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#  CraftedAdminShop - menus.yml
+#  ---------------------------------------------------------------------------
+#  The look of the shared menus: the shop frame and its buttons, the "Are you
+#  sure?" screen and the preview screen. What each shop and entry is called, and
+#  its own lore, is written in the shop files (shops/<id>.yml).
+#
+#  Every icon has:
+#    icon      an ItemsAdder item, itemsadder:<namespace:id>, or "" for none
+#    fallback  a vanilla Material used when ItemsAdder or that item is missing
+#    name      MiniMessage (legacy & codes work too)
+#    lore      a list of lines
+#
+#  Placeholders in <angle brackets> are filled in by the plugin (listed next to
+#  each icon). Prices, balances and shortfalls arrive coloured with the currency
+#  icon. Everything works with a left click or tap; right-click is a Java shortcut.
+#
+#  This file is merged on startup: new keys from an update are added, your own
+#  edits are never overwritten.
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Internal schema version. Do not edit by hand - the plugin maintains it.
+config-version: 1
+
+# ── The shop ────────────────────────────────────────────────────────────────
+# The menu is 2 + (rows of entries, at most 4) rows tall: a category row (or the
+# info button) on top, the entries in columns 1-7, a button row at the bottom.
+shop:
+  # <shop-title> = the 'title' in the shop file
+  title: "<shop-title>"
+  slots:
+    # Where the shop info button sits when the shop has no category buttons.
+    info: 4
+  icons:
+    # Fills columns 0 and 8 of the entry rows and every empty slot.
+    filler:
+      icon: "itemsadder:craftedui:filler_gray"
+      fallback: GRAY_STAINED_GLASS_PANE
+      name: " "
+      lore: []
+    # <page>, <pages>
+    prev:
+      icon: "itemsadder:craftedui:btn_prev"
+      fallback: ARROW
+      name: "<yellow>Previous page"
+      lore:
+        - "<gray>Page <page> of <pages>"
+    next:
+      icon: "itemsadder:craftedui:btn_next"
+      fallback: ARROW
+      name: "<yellow>Next page"
+      lore:
+        - "<gray>Page <page> of <pages>"
+    close:
+      icon: "itemsadder:craftedui:btn_close"
+      fallback: BARRIER
+      name: "<red>Close"
+      lore: []
+    # The balance button in the bottom row (only when the top row holds categories).
+    # <balance>
+    balance:
+      icon: "itemsadder:craftedui:btn_info"
+      fallback: BOOK
+      name: "<yellow>Your balance"
+      lore:
+        - "<gray>You have <balance>"
+    # The shop info button (top row, when the shop has no categories). It uses the
+    # shop's own 'icon'; this icon is the one used when the shop has none.
+    # A lore line that is exactly <description> becomes the shop's description lines.
+    # <shop-title>, <balance>
+    info:
+      icon: "itemsadder:craftedui:btn_info"
+      fallback: BOOK
+      name: "<shop-title>"
+      lore:
+        - "<description>"
+        - ""
+        - "<gray>You have <balance>"
+    # A category button. It uses the category's own icon; this one is the fallback.
+    # <category-name>
+    category:
+      icon: ""
+      fallback: PAPER
+      name: "<category-name>"
+      lore: []
+
+  # Single lines used inside the state blocks below.
+  lines:
+    # <left>, <limit>, <period>: one line for each player limit the entry has
+    limit: "<gray><left> of <white><limit></white> left <period>"
+    # <left>: the entry's global stock
+    stock: "<gray><white><left></white> left"
+    # The lore line on a category button
+    category-selected: "<green>Selected"
+    category-other: "<gray>Click to open"
+
+  # Hint lines. A state names one with 'hint'; Bedrock players see the 'bedrock' text.
+  # An empty line means no hint.
+  hints:
+    buy:
+      java: "<gray>Left-click to buy <dark_gray>·</dark_gray> <gray>Right-click to preview"
+      bedrock: "<gray>Tap to buy"
+    owned:
+      java: "<gray>Click to preview"
+      bedrock: "<gray>Click to preview"
+    preview:
+      java: "<gray>Right-click to preview"
+      bedrock: ""
+
+  # What an entry's lore looks like after its own name and lore, by state.
+  # The lore lines may use: <price> <shortfall> <reset> <period> <hint>, plus the
+  # lines above as <limit-lines> (one per limit) and <stock-line>. Lines left
+  # empty by a missing limit or stock are dropped.
+  # 'icon' / 'fallback' replace the entry's icon in that state ("" keeps the entry's).
+  states:
+    available:
+      hint: buy
+      lore:
+        - ""
+        - "<gray>Price <dark_gray>»</dark_gray> <price>"
+        - "<limit-lines>"
+        - "<stock-line>"
+        - ""
+        - "<hint>"
+    owned:
+      hint: owned
+      lore:
+        - ""
+        - "<green>Owned"
+        - ""
+        - "<hint>"
+    cant-afford:
+      hint: buy
+      lore:
+        - ""
+        - "<red>Price <dark_gray>»</dark_gray> <price>"
+        - "<red>You need <shortfall> more"
+        - "<limit-lines>"
+        - ""
+        - "<hint>"
+    limit:
+      hint: preview
+      lore:
+        - ""
+        - "<red>Limit reached, resets <reset>"
+        - ""
+        - "<hint>"
+    sold-out:
+      hint: preview
+      lore:
+        - ""
+        - "<red>Sold out <period>"
+        - ""
+        - "<hint>"
+    locked:
+      icon: "itemsadder:craftedui:state_locked"
+      fallback: GRAY_DYE
+      hint: ""
+      lore:
+        - ""
+        - "<red>Locked"
+    unavailable:
+      hint: ""
+      lore:
+        - ""
+        - "<red>Not available right now"
+
+# ── "Are you sure?" ─────────────────────────────────────────────────────────
+confirm:
+  title: "<dark_gray>ᴀʀᴇ ʏᴏᴜ ѕᴜʀᴇ?"
+  rows: 3
+  slots:
+    # The item being bought
+    entry: 4
+    # With a preview button these three sit in 12, 13, 14; without it, 12 and 14.
+    confirm: 12
+    preview: 13
+    cancel: 14
+  icons:
+    filler:
+      icon: "itemsadder:craftedui:filler_gray"
+      fallback: GRAY_STAINED_GLASS_PANE
+      name: " "
+      lore: []
+    # <price>
+    confirm:
+      icon: "itemsadder:craftedui:btn_confirm"
+      fallback: LIME_STAINED_GLASS_PANE
+      name: "<green>Buy for <price>"
+      lore:
+        - "<gray>Click to confirm."
+    preview:
+      icon: "itemsadder:craftedui:btn_preview"
+      fallback: SPYGLASS
+      name: "<aqua>Preview"
+      lore:
+        - "<gray>Take a closer look first."
+    cancel:
+      icon: "itemsadder:craftedui:btn_cancel"
+      fallback: RED_STAINED_GLASS_PANE
+      name: "<red>Cancel"
+      lore:
+        - "<gray>Back to the shop."
+
+# ── Preview ─────────────────────────────────────────────────────────────────
+preview:
+  title: "<dark_gray>ᴘʀᴇᴠɪᴇᴡ"
+  rows: 3
+  slots:
+    # The item being previewed
+    item: 13
+  icons:
+    filler:
+      icon: "itemsadder:craftedui:filler_gray"
+      fallback: GRAY_STAINED_GLASS_PANE
+      name: " "
+      lore: []
+    back:
+      icon: "itemsadder:craftedui:btn_back"
+      fallback: ARROW
+      name: "<yellow>Back"
+      lore:
+        - "<gray>Back to the shop."
+    # Only shown when the entry has a preview-command.
+    try-on:
+      icon: "itemsadder:craftedui:btn_try_on"
+      fallback: ARMOR_STAND
+      name: "<aqua>Try it on"
+      lore:
+        - "<gray>See how it looks on you."

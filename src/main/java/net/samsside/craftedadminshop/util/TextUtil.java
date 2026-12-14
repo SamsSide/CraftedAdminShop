@@ -2,6 +2,7 @@ package net.samsside.craftedadminshop.util;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +40,14 @@ public final class TextUtil {
 
     public static Component render(String raw) {
         return MINI_MESSAGE.deserialize(toMiniMessage(raw));
+    }
+
+    /**
+     * As {@link #render(String)}, with placeholder tags. Player-supplied values must be passed as
+     * {@code Placeholder.unparsed}, never parsed, so they cannot inject tags.
+     */
+    public static Component render(String raw, TagResolver... resolvers) {
+        return MINI_MESSAGE.deserialize(toMiniMessage(raw), resolvers);
     }
 
     static String toMiniMessage(String raw) {

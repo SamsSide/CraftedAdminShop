@@ -1,124 +1,112 @@
 # ============================================================================
 #  CraftedAdminShop - config.yml
 #  ---------------------------------------------------------------------------
-#  This plugin is a BACKEND. It has no player-facing buy/sell commands.
-#  A DeluxeMenus GUI (which you configure separately) fires console commands:
+#  Behaviour and currencies. Shops live in plugins/CraftedAdminShop/shops/<id>.yml
+#  (one file per shop, applied with /cas reload). Menus and their wording are in
+#  menus.yml, every chat message is in messages.yml.
 #
-#      craftedadminshop buy  <entryId> %player_name%
-#      craftedadminshop sell <entryId> %player_name%
-#
-#  This plugin then looks up <entryId> below and performs the transaction,
-#  enforcing the player's balance (via Vault) and inventory space.
-#
-#  On every startup this file is auto-merged with the version bundled in the
-#  jar: brand-new keys are added, and every value and comment you have written
-#  is preserved. Your 'shop-entries' section is never touched by the merge, so
-#  entries you delete stay deleted and entries you add stay added.
+#  On every startup and reload this file is merged with the copy bundled in the
+#  jar: brand-new keys are added, and every value and comment you have written is
+#  kept. Your 'currencies' section is never touched by the merge, so currencies
+#  you delete stay deleted.
 # ============================================================================
 
 # Internal schema version. Do not edit by hand - the plugin maintains it.
-config-version: 1
+config-version: 2
 
-settings:
-  # Used purely for message formatting, via the %currency% placeholder in
-  # messages.yml. The singular form is used when a price is exactly 1.
-  currency-name-singular: "diamond"
-  currency-name-plural: "diamonds"
+# The LuckPerms "server" context used for permission grants and for checking
+# whether a player already owns something. Every permission this plugin grants
+# is set with server=<this value>. Leave blank and permission grants are
+# unavailable (one error is logged at startup).
+server-context: redsmp
 
-  # When true, every completed buy and sell is written to the console:
-  # who bought/sold, which entry ID, the quantity, and the price.
-  log-transactions: true
+# The time zone for daily, weekly and monthly limits. Weeks run Monday to Sunday
+# (ISO weeks), every period resets at 00:00 in this zone. An unknown zone
+# falls back to UTC with a warning.
+timezone: Europe/London
 
-  # Sound played to a player when their buy OR sell succeeds. Use a vanilla
-  # sound name in the underscore form (e.g. ENTITY_PLAYER_LEVELUP,
-  # BLOCK_NOTE_BLOCK_PLING, ENTITY_EXPERIENCE_ORB_PICKUP). The dotted form
-  # (entity.player.levelup) and a "minecraft:" prefix are also accepted.
-  # Set to "" (empty) to disable the sound entirely. Volume and pitch are
-  # fixed at 1.0, and only the player who transacted hears it. An unknown
-  # name disables the sound and logs a warning on startup/reload.
-  sound-on-success: ENTITY_PLAYER_LEVELUP
+# Clicks on shop entries closer together than this (per player) are ignored.
+# Range 0-2000 milliseconds.
+click-cooldown-ms: 300
 
-# ============================================================================
-#  SHOP ENTRIES
-#  ---------------------------------------------------------------------------
-#  Each key under 'shop-entries' is an ENTRY ID. That ID is what you pass to
-#  the console command, and it is matched CASE-INSENSITIVELY ("Diamonds20" and
-#  "diamonds20" are the same entry). Two entries whose IDs differ only by case
-#  are a conflict; the second one is skipped with a warning.
-#
-#  Per-entry keys:
-#
-#    item          REQUIRED. What this bundle buys/sells. Two accepted forms:
-#
-#                    * A vanilla Bukkit Material name, e.g. DIAMOND,
-#                      GOLDEN_CARROT, NETHERITE_INGOT.
-#
-#                    * An ItemsAdder namespaced ID, e.g. craftedsurvival:ruby.
-#
-#                  DETECTION RULE: if the value contains a ':' it is treated as
-#                  an ItemsAdder ID; otherwise it is parsed as a Material.
-#                  This is the ONLY key that differs between vanilla and custom
-#                  items - amount and prices behave identically for both.
-#
-#                  ItemsAdder entries require ItemsAdder to be installed. If it
-#                  is not, the entry is inactive and any attempt to use it is
-#                  rejected with the 'item-unavailable' message. It never falls
-#                  back to the base material.
-#
-#    amount        REQUIRED. Whole number, 1 or greater. The fixed bundle size
-#                  bought or sold per transaction. There is no quantity
-#                  argument on the command - the bundle is always this size.
-#
-#    buy-price     OPTIONAL. A number, 0 or greater. What the player pays to
-#                  buy one bundle. OMIT this key to make the entry SELL-ONLY;
-#                  a 'buy' against it is then rejected with 'entry-not-buyable'.
-#
-#    sell-price    OPTIONAL. A number, 0 or greater. What the player is paid
-#                  for selling one bundle. OMIT this key to make the entry
-#                  BUY-ONLY; a 'sell' is rejected with 'entry-not-sellable'.
-#
-#                  At least one of buy-price / sell-price must be present.
-#
-#    display-name  OPTIONAL. Friendly name used by messages (%item%) and by the
-#                  %craftedadminshop_name_<entryId>% placeholder. Defaults to a
-#                  title-cased material name ("Golden Carrot"), or to the
-#                  ItemsAdder display name for custom items.
-#
-#  Entries that fail validation (amount below 1, negative or non-numeric price,
-#  no prices at all, unknown material, malformed namespace:id) are SKIPPED with
-#  a console warning. The rest of the file still loads and the plugin enables.
-#
-#  SELLING IS STRICT. A vanilla entry only accepts plain, unmodified stacks of
-#  that material: no custom name, no lore, no enchantments, no attribute
-#  modifiers, no custom model data, undamaged, and not an ItemsAdder item that
-#  merely uses the same base material. An ItemsAdder entry matches purely on the
-#  namespaced ID. Neither can ever consume the other's items.
-# ============================================================================
-shop-entries:
+# A charge or grant that has no answer after this many seconds is put in review
+# for staff (/cas review) instead of being guessed at. Range 3-60.
+purchase-timeout-seconds: 10
 
-  # A vanilla entry that can be both bought and sold.
-  diamonds20:
-    item: DIAMOND
-    amount: 20
-    buy-price: 500
-    sell-price: 250
-    display-name: "20 Diamonds"
+confirm:
+  # Shops without their own 'confirm-at' ask "Are you sure?" when the price is
+  # at least this much. 0 = only one-time items (cosmetics, tags) ask.
+  default-threshold: 0
 
-  # Another vanilla entry, cheaper on both sides.
-  goldencarrots20:
-    item: GOLDEN_CARROT
-    amount: 20
-    buy-price: 100
-    sell-price: 40
-    display-name: "20 Golden Carrots"
+# Feedback sounds as vanilla sound keys (entity.player.levelup, ui.button.click).
+# Leave a value empty ("") for silence. An invalid key is silent and logs a warning.
+sounds:
+  purchase: entity.player.levelup
+  refused: entity.villager.no
+  click: ui.button.click
 
-  # An ItemsAdder entry. Left commented out because it only loads if ItemsAdder
-  # is installed AND the item 'craftedsurvival:ruby' exists in its registry.
-  # Uncomment it once that item is present, then run /cas reload.
-  #
-  # rubies5:
-  #   item: craftedsurvival:ruby
-  #   amount: 5
-  #   buy-price: 1000
-  #   sell-price: 450
-  #   display-name: "5 Rubies"
+logging:
+  # One console line for every finished purchase.
+  console: true
+  # Also append each purchase to logs/purchases-YYYY-MM-DD.log
+  file: true
+  # Daily log files older than this many days are deleted at startup (1-3650).
+  keep-days: 30
+
+bedrock:
+  # Off by default: everybody, Java and Bedrock, sees the Figma icon after an
+  # amount (the Bedrock resource pack carries the ItemsAdder icons). Turn it on
+  # and Floodgate (Bedrock) players get each currency's 'bedrock-symbol' as text
+  # instead. Anyone also gets the symbol when the icon can't be found.
+  unicode-fallback: false
+
+# ----------------------------------------------------------------------------
+#  Currencies
+#  Each key is a currency id (lower case letters, digits and _, up to 32). A
+#  shop (and each entry) names the currency it charges in. A currency that is
+#  invalid is disabled with a warning and the shops using it won't load.
+#
+#    type            craftedeconomy | item | virtual
+#                      craftedeconomy  a player's CraftedEconomy balance (whole numbers)
+#                      item            taken from the player's inventory (see 'item')
+#                      virtual         a balance this plugin keeps itself; change it with
+#                                      /cas currency or a 'currency' grant
+#    account         craftedeconomy only: the CraftedEconomy system account that
+#                    purchases are paid into (and refunds come out of)
+#    item            item only: itemsadder:<namespace:id> (matches by ItemsAdder id only)
+#                    or material:<MATERIAL> (matches only unnamed, unmodified items)
+#    name            plural word ("diamonds"), name-singular the singular ("diamond")
+#    amount-format   MiniMessage around the amount: <amount> is the grouped number
+#    icon            ItemsAdder font image id ("namespace:image") shown after the
+#                    amount; "" = no icon, the bedrock-symbol is used instead
+#    bedrock-symbol  plain text symbol used when the icon is unavailable, or for
+#                    Bedrock players when bedrock.unicode-fallback is on
+# ----------------------------------------------------------------------------
+currencies:
+  money:
+    type: craftedeconomy
+    account: shop
+    name: "money"
+    name-singular: "money"
+    amount-format: "<aqua><amount></aqua>"
+    icon: ""
+    bedrock-symbol: "♦"
+
+  # An item currency, taken from the inventory. Remove the leading '#' to use it.
+  # points:
+  #   type: item
+  #   item: "material:EMERALD"
+  #   name: "emeralds"
+  #   name-singular: "emerald"
+  #   amount-format: "<green><amount></green>"
+  #   icon: ""
+  #   bedrock-symbol: "✦"
+
+  # A virtual currency kept by this plugin.
+  # tokens:
+  #   type: virtual
+  #   name: "tokens"
+  #   name-singular: "token"
+  #   amount-format: "<gold><amount></gold>"
+  #   icon: ""
+  #   bedrock-symbol: "✪"

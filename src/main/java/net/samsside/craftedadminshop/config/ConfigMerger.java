@@ -3,7 +3,6 @@ package net.samsside.craftedadminshop.config;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
@@ -11,6 +10,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -24,7 +25,9 @@ import java.util.Set;
  *
  * <p>Sections named in {@code protectedSections} are exempt: they are copied wholesale only when the
  * user has no such section at all. This is what stops a jar update from silently resurrecting the
- * example {@code shop-entries} an operator deliberately deleted.
+ * example {@code currencies} an operator deliberately deleted.
+ *
+ * <p>Works on plain files and classpath resources, so it needs no server and no plugin instance.
  */
 public final class ConfigMerger {
 
@@ -39,16 +42,21 @@ public final class ConfigMerger {
     private ConfigMerger() {
     }
 
-    public static Result merge(JavaPlugin plugin, String fileName, Set<String> protectedSections)
+    /**
+     * Merges the bundled resource {@code fileName} into {@code dataFolder/fileName}. A missing file is
+     * written verbatim from the jar (comments and blank lines intact). A file that cannot be parsed is
+     * never touched: the exception propagates.
+     */
+    public static Result merge(File dataFolder, String fileName, Set<String> protectedSections)
             throws IOException, InvalidConfigurationException {
 
-        File target = new File(plugin.getDataFolder(), fileName);
+        File target = new File(dataFolder, fileName);
         if (!target.exists()) {
-            plugin.saveResource(fileName, false);
+            writeBundled(fileName, target);
             return new Result(fileName, true, List.of());
         }
 
-        YamlConfiguration bundled = loadBundled(plugin, fileName);
+        YamlConfiguration bundled = loadBundled(fileName);
         YamlConfiguration user = new YamlConfiguration();
         user.load(target);
 
@@ -58,24 +66,49 @@ public final class ConfigMerger {
 
         boolean versionChanged = syncConfigVersion(bundled, user);
         if (!added.isEmpty() || versionChanged) {
+            Files.copy(target.toPath(), new File(dataFolder, fileName + ".bak").toPath(),
+                    StandardCopyOption.REPLACE_EXISTING);
             user.save(target);
         }
         return new Result(fileName, false, added);
     }
 
     /** Loads the pristine copy shipped inside the jar. Never touches disk. */
-    public static YamlConfiguration loadBundled(JavaPlugin plugin, String fileName)
+    public static YamlConfiguration loadBundled(String fileName)
             throws IOException, InvalidConfigurationException {
 
-        InputStream stream = plugin.getResource(fileName);
-        if (stream == null) {
-            throw new IOException("Bundled resource '" + fileName + "' is missing from the plugin jar");
-        }
-        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+        try (InputStream stream = openBundled(fileName);
+             Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             YamlConfiguration bundled = new YamlConfiguration();
             bundled.load(reader);
             return bundled;
         }
+    }
+
+    /** Copies the bundled resource to {@code target} byte for byte, creating parent folders. */
+    public static void writeBundled(String fileName, File target) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Could not create folder " + parent);
+        }
+        try (InputStream stream = openBundled(fileName)) {
+            Files.copy(stream, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** The bundled resource as text, exactly as shipped (comments and blank lines intact). */
+    public static String bundledText(String fileName) throws IOException {
+        try (InputStream stream = openBundled(fileName)) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static InputStream openBundled(String fileName) throws IOException {
+        InputStream stream = ConfigMerger.class.getResourceAsStream("/" + fileName);
+        if (stream == null) {
+            throw new IOException("Bundled resource '" + fileName + "' is missing from the plugin jar");
+        }
+        return stream;
     }
 
     private static void copyMissingProtectedSections(YamlConfiguration bundled, YamlConfiguration user,
@@ -84,7 +117,12 @@ public final class ConfigMerger {
             if (user.contains(section, true) || !bundled.contains(section, true)) {
                 continue;
             }
-            user.set(section, bundled.get(section));
+            ConfigurationSection source = bundled.getConfigurationSection(section);
+            if (source == null) {
+                user.set(section, bundled.get(section));
+            } else {
+                user.createSection(section, source.getValues(true));
+            }
             copyComments(bundled, user, section);
             for (String child : bundled.getKeys(true)) {
                 if (child.startsWith(section + ".")) {

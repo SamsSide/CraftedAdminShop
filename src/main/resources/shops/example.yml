@@ -1,0 +1,60 @@
+# ============================================================================
+#  Example shop - plugins/CraftedAdminShop/shops/example.yml
+#  ---------------------------------------------------------------------------
+#  One file per shop; the file name is the shop id (lower case letters, digits,
+#  - and _). Open it with:  /cas open example <player>
+#  Copy this file to make another shop, edit it, then run /cas reload.
+#  This file is only written when the shops/ folder doesn't exist yet.
+# ============================================================================
+
+config-version: 1
+
+# Menu title (MiniMessage or legacy & codes).
+title: "<dark_gray>ᴇxᴀᴍᴘʟᴇ ѕʜᴏᴘ"
+
+# The info button's icon: itemsadder:<namespace:id> or material:<MATERIAL>.
+icon: "material:CHEST"
+description:
+  - "<gray>A small example shop."
+
+# The currency entries are charged in (an id from config.yml 'currencies').
+currency: money
+
+# "" = anyone may open it. Checked when a player (not the console) runs /cas open.
+open-permission: ""
+
+# A purchase at or over this price asks "Are you sure?". 0 = use the config.yml default.
+confirm-at: 0
+
+enabled: true
+
+# No 'categories:' section = one grid of entries and no category buttons.
+entries:
+  bread:
+    order: 1
+    enabled: true
+    icon: "material:BREAD"
+    icon-amount: 16
+    name: "<white>Bread"
+    lore:
+      - "<gray>Sixteen loaves."
+    price: 5
+    confirm: auto
+    grants:
+      - type: item
+        item: "material:BREAD"
+        amount: 16
+
+  title_vip:
+    order: 2
+    enabled: true
+    icon: "material:NAME_TAG"
+    name: "<gold>VIP Title"
+    lore:
+      - "<gray>A one-time permission."
+    price: 100
+    confirm: auto
+    grants:
+      # A permission grant makes the entry one-time: once owned it can't be bought again.
+      - type: permission
+        node: example.vip

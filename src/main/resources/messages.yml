@@ -1,119 +1,160 @@
-# ============================================================================
+# ═══════════════════════════════════════════════════════════════════════════
 #  CraftedAdminShop - messages.yml
 #  ---------------------------------------------------------------------------
-#  Every player-visible and operator-visible string lives here. Nothing is
-#  hard-coded in the plugin.
+#  Every word a player or staff member sees in chat. (Menu names and lore are in
+#  menus.yml; shop and item names are in the shop files.)
 #
-#  FORMATTING
-#  Two formats are supported, and you can mix them in the same line:
+#    * MiniMessage <red>text</red> <#ff8800>hex</#ff8800> and legacy &c / §c
+#      codes both work, and can be mixed in one line.
+#    * <prefix> is the prefix below; it is not added automatically, so put it
+#      at the start of each chat line.
+#    * <price>, <balance>, <shortfall> and <amount> are money amounts and are
+#      already coloured, with the currency icon. Player names are inserted as
+#      plain text and can't inject formatting.
+#    * An empty string ("") turns that message off.
+#    * Keep important information in the chat line itself: Bedrock players can't
+#      see hover text.
 #
-#    * MiniMessage      <red>text</red>  <#ff8800>hex</#ff8800>  <bold>...</bold>
-#    * Legacy codes     &c text   &lbold   &#ff8800 hex   §a also works
-#
-#  Legacy codes are converted to MiniMessage before rendering, so a line like
-#  "&cCost: <gold>%price%</gold>" behaves exactly as you would expect.
-#
-#  To render a literal '<' (so MiniMessage does not read it as a tag), escape
-#  it as \< - that is what the usage-* lines below do.
-#
-#  Setting any message to an empty string ("") suppresses it entirely.
-#
-#  This file is auto-merged on startup: new keys from a plugin update are
-#  added, and every value you have edited is preserved. It is reloaded by
-#  /craftedadminshop reload.
-# ============================================================================
+#  This file is merged on startup: new keys from an update are added, your own
+#  edits are never overwritten.
+# ═══════════════════════════════════════════════════════════════════════════
 
 # Internal schema version. Do not edit by hand - the plugin maintains it.
-config-version: 1
+config-version: 2
 
-# Prepended to every message below (but never to itself).
-prefix: "<dark_gray>[<aqua>AdminShop</aqua><dark_gray>]</dark_gray> "
+prefix: "<green>ѕʜᴏᴘ</green> <dark_gray>»</dark_gray> "
 
-# --- Success -----------------------------------------------------------------
+# ── Standard replies ────────────────────────────────────────────────────────
+no-permission: "<prefix><red>You don't have permission to do that."
+player-only: "<prefix><red>Only players can use that command."
+# <usage> = the command line to use, e.g. /cas open <shop> <player>
+usage: "<prefix><gray>Usage: <yellow><usage></yellow>"
+# <cmd> = the root command, e.g. cas
+unknown-subcommand: "<prefix><red>Unknown sub-command. Try <yellow>/<cmd></yellow>."
+player-not-online: "<prefix><red>Player <yellow><player></yellow> is not online."
+unknown-shop: "<prefix><red>There is no shop called <yellow><shop></yellow>."
+# <shop>, <entry>
+unknown-entry: "<prefix><red>Shop <white><shop></white> has no entry called <yellow><entry></yellow>."
+unknown-currency: "<prefix><red>There is no currency called <yellow><currency></yellow>."
+# <input> = what was typed
+invalid-number: "<prefix><red><input> is not a whole number."
+reloaded: "<prefix><green>Reloaded config, messages, menus and shops."
+reload-failed: "<prefix><red>Reload failed. Check the console; the previous config was kept."
 
-# Sent to the buyer after a completed purchase.
-# Placeholders: %amount% %item% %price% %new_balance% %currency% %id% %player%
-buy-success: "<green>Purchased <white>%amount%x %item%</white> for <gold>%price% %currency%</gold>. Balance: <gold>%new_balance%</gold>"
+reload:
+  # <shop>, <reason>
+  shop-failed: "<prefix><red>Shop <white><shop></white> didn't load: <reason>. The old copy is still live."
 
-# Sent to the seller after a completed sale.
-# Placeholders: %amount% %item% %price% %new_balance% %currency% %id% %player%
-sell-success: "<green>Sold <white>%amount%x %item%</white> for <gold>%price% %currency%</gold>. Balance: <gold>%new_balance%</gold>"
+# ── Buying ──────────────────────────────────────────────────────────────────
+purchase:
+  # <item>, <price>
+  success: "<prefix><green>You bought <white><item></white> for <price>."
+  # <balance>
+  balance: "<prefix><gray>You have <balance> left."
+  # <item>, <price>, <balance>
+  not-enough: "<prefix><red>You need <price> for <white><item></white>. You have <balance>."
+  # <item>
+  owned: "<prefix><red>You already own <white><item></white>."
+  # <item>, <period> (today / this week / this month), <reset> (e.g. "in 2h 15m")
+  limit-player: "<prefix><red>You can't buy <white><item></white> again <period>. It resets <reset>."
+  # <item>, <limit>
+  limit-player-total: "<prefix><red>You can only buy <white><item></white> <limit> times."
+  # <item>, <period>
+  sold-out: "<prefix><red><white><item></white> is sold out <period>."
+  # <slots>
+  inventory-full: "<prefix><red>Make room for <white><slots></white> more items, then try again."
+  busy: "<prefix><gray>Still finishing your last purchase."
+  # <item>
+  locked: "<prefix><red>You can't buy <white><item></white>."
+  changed: "<prefix><yellow>That item just changed. Have another look."
+  loading: "<prefix><gray>Your shop data is still loading. Try again in a moment."
+  unavailable: "<prefix><red>This can't be bought right now. Nothing was taken."
+  # <item>, <price>
+  refunded: "<prefix><red>Something went wrong giving you <white><item></white>, so you got <price> back."
+  # <item>
+  review: "<prefix><red>Something went wrong with <white><item></white>. Staff have been told and will sort it out."
+  # Sent to online staff with craftedadminshop.admin.review. <id>, <player>, <reason>
+  staff-alert: "<prefix><red>Purchase <white>#<id></white> by <yellow><player></yellow> needs checking: <white><reason></white>. <yellow>/cas review"
 
-# --- Buy rejections ----------------------------------------------------------
+# ── Limit periods (used as <period> above) ──────────────────────────────────
+period:
+  day: "today"
+  week: "this week"
+  month: "this month"
+  total: ""
 
-# Buy rejected: the player cannot afford the bundle. Nothing was charged.
-# Placeholders: %item% %price% %balance% %shortfall% %currency% %amount% %id% %player%
-insufficient-funds: "<red>You cannot afford <white>%item%</white>. It costs <gold>%price%</gold> but you only have <gold>%balance%</gold> - you are <gold>%shortfall%</gold> %currency% short."
+reset:
+  # <time> = a short length of time such as 2h 15m or 3d 4h
+  format: "in <time>"
 
-# Buy rejected: the player cannot hold the whole bundle. Nothing was charged
-# and nothing was given; partial bundles are never handed out.
-# Placeholders: %item% %amount% %id% %player%
-inventory-full: "<red>You need enough free space for <white>%amount%x %item%</white> before you can buy it.</red>"
+# ── /cas open ───────────────────────────────────────────────────────────────
+open:
+  # <shop>
+  unknown-shop: "<prefix><red>There is no shop called <yellow><shop></yellow>."
+  shop-closed: "<prefix><red>That shop is closed."
+  no-access: "<prefix><red>You can't open that shop."
+  # <shop>, <player>
+  opened: "<prefix><gray>Opened <white><shop></white> for <yellow><player></yellow>."
 
-# --- Sell rejections ---------------------------------------------------------
+# ── /cas history ────────────────────────────────────────────────────────────
+history:
+  # <player>, <page>, <pages>
+  header: "<prefix><gray>Purchases of <yellow><player></yellow> <dark_gray>(<page>/<pages>)"
+  # <id>, <date>, <shop>, <entry>, <price>, <status> (see 'status' below)
+  line: " <dark_gray>#<id></dark_gray> <gray><date></gray> <white><shop>/<entry></white> <price> <status>"
+  # <player>
+  empty: "<prefix><gray><yellow><player></yellow> hasn't bought anything."
+  # <player>, <next> = the next page number
+  footer: "<prefix><gray>Next page: <yellow>/cas history <player> <next>"
 
-# Sell rejected: the player does not hold the full bundle. Nothing was removed.
-# Placeholders: %item% %amount% %has% %id% %player%
-not-enough-items: "<red>You need <white>%amount%x %item%</white> to sell, but you only have <white>%has%</white>.</red>"
+# How a purchase's state is shown in /cas history and /cas review.
+status:
+  COMPLETE: "<green>done"
+  REFUNDED: "<yellow>refunded"
+  REVIEW: "<red>review"
+  PENDING: "<gray>pending"
+  CHARGED: "<gray>charged"
+  FAILED: "<dark_gray>failed"
 
-# --- Entry problems ----------------------------------------------------------
+# ── /cas review and /cas resolve ────────────────────────────────────────────
+review:
+  # <page>, <pages>
+  header: "<prefix><gray>Purchases waiting for a check <dark_gray>(<page>/<pages>)"
+  # <id>, <player>, <entry>, <price>, <detail>
+  line: " <dark_gray>#<id></dark_gray> <yellow><player></yellow> <white><entry></white> <price> <red><detail>"
+  empty: "<prefix><gray>Nothing is waiting for a check."
+  # <next> = the next page number
+  footer: "<prefix><gray>Next page: <yellow>/cas review <next>"
 
-# The entry exists but has no buy-price configured.
-# Placeholders: %id% %item% %player%
-entry-not-buyable: "<red><white>%item%</white> is not for sale.</red>"
+resolve:
+  # <id>, <player>, <price>
+  refunded: "<prefix><green>Refunded purchase <white>#<id></white>: <yellow><player></yellow> got <price> back."
+  # <id>
+  completed: "<prefix><green>Marked purchase <white>#<id></white> as complete."
+  not-in-review: "<prefix><red>Purchase <white>#<id></white> isn't waiting for a check."
+  refund-failed: "<prefix><red>Couldn't refund purchase <white>#<id></white>. Check the console."
+  # <id>, <player>, <price>
+  give-items-by-hand: "<prefix><yellow><player></yellow> is offline. Purchase <white>#<id></white> is marked refunded, so give them <price> by hand."
 
-# The entry exists but has no sell-price configured.
-# Placeholders: %id% %item% %player%
-entry-not-sellable: "<red><white>%item%</white> cannot be sold here.</red>"
+# ── /cas currency ───────────────────────────────────────────────────────────
+currency:
+  # <player>, <currency>, <balance>
+  balance: "<prefix><gray><yellow><player></yellow> has <balance>."
+  # <player>, <currency>, <amount>, <balance>
+  changed: "<prefix><green>Changed <yellow><player></yellow>'s <white><currency></white> by <amount>. They now have <balance>."
+  # <currency>
+  not-virtual: "<prefix><red><white><currency></white> isn't a virtual currency, so it can't be changed here."
+  # <player>, <currency>, <amount>, <balance>
+  not-enough: "<prefix><red><yellow><player></yellow> only has <balance>, so <amount> can't be taken."
 
-# The entry ID in the command does not exist, or it failed validation on load.
-# Placeholders: %id% %player%
-unknown-entry: "<red>Unknown shop entry <white>%id%</white>.</red>"
+# ── /cas limits ─────────────────────────────────────────────────────────────
+limits:
+  # <player>, <shop>, <entry>, <count>
+  reset: "<prefix><green>Reset <yellow><player></yellow>'s limits on <white><shop>/<entry></white> (<count> purchases)."
 
-# The entry's item cannot be resolved right now. This is the ItemsAdder case:
-# ItemsAdder is missing, still loading, or the custom item has been removed.
-# Placeholders: %item% %id% %player%
-item-unavailable: "<red><white>%item%</white> is temporarily unavailable (item <white>%id%</white> is not loaded).</red>"
-
-# --- Runtime problems --------------------------------------------------------
-
-# The console command named a player who is offline or does not exist.
-# Placeholders: %player%
-player-not-found: "<red>Player <white>%player%</white> is not online.</red>"
-
-# Vault, or the economy provider behind it, is missing or failed mid-transaction.
-# No items and no money changed hands.
-# Placeholders: %player% %id%
-economy-unavailable: "<red>The economy is unavailable right now. Please try again shortly.</red>"
-
-# A second transaction was fired for a player while their first was still
-# running (for example, rapid double-clicking in the GUI). The second is
-# rejected rather than allowed to interleave.
-# Placeholders: %player%
-transaction-in-progress: "<red>Please wait for your current transaction to finish.</red>"
-
-# --- Command feedback --------------------------------------------------------
-
-# Placeholders: %entries%
-reload-success: "<green>Reloaded. <white>%entries%</white> shop entries are active.</green>"
-
-# Placeholders: %error%
-reload-failed: "<red>Reload failed: <white>%error%</white>. See the console for details.</red>"
-
-no-permission: "<red>You do not have permission to do that.</red>"
-
-# Reserved: shown if a command that requires player context is run by the
-# console. No current sub-command requires player context.
-player-only: "<red>That command can only be run by a player.</red>"
-
-usage-root: "<gray>Usage: /craftedadminshop \\<buy|sell|reload></gray>"
-usage-buy: "<gray>Usage: /craftedadminshop buy \\<entryId> \\<playerName></gray>"
-usage-sell: "<gray>Usage: /craftedadminshop sell \\<entryId> \\<playerName></gray>"
-usage-reload: "<gray>Usage: /craftedadminshop reload</gray>"
-
-# --- PlaceholderAPI ----------------------------------------------------------
-
-# Returned by %craftedadminshop_*% when the entry is unknown, or when the
-# requested side (buy/sell) has no price configured. Keep this plain text -
-# PlaceholderAPI consumers such as DeluxeMenus expect a raw string here.
-placeholder-na: "N/A"
+# ── Bedrock wording (optional) ──────────────────────────────────────────────
+# A message can be replaced for Bedrock players by adding it under 'bedrock:' with
+# the same path, e.g.
+#   bedrock:
+#     purchase:
+#       success: "<prefix><green>Got <white><item></white>."
