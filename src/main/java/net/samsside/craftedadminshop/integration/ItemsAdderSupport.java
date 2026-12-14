@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,6 +31,12 @@ public final class ItemsAdderSupport {
     private final Map<String, Optional<String>> glyphs = new ConcurrentHashMap<>();
     /** Font images already reported missing, so each is logged once per ItemsAdder load. */
     private final Set<String> reportedMissing = ConcurrentHashMap.newKeySet();
+    /**
+     * Bumped by {@link #invalidate()}. A lookup that started before an invalidate must not write its (possibly stale)
+     * answer into the fresh cache, so writes land only while the generation they started in is still current.
+     */
+    private final AtomicInteger generation = new AtomicInteger();
+    private final Object cacheLock = new Object();
 
     public ItemsAdderSupport(Logger logger) {
         this.logger = logger;
@@ -109,13 +116,13 @@ public final class ItemsAdderSupport {
         if (cached != null) {
             return cached;
         }
+        int seen = generation.get();
         Optional<String> found = call(() -> bridge.glyph(fontImageId), Optional.<String>empty(), "glyph", fontImageId);
         if (found.isPresent()) {
-            glyphs.put(fontImageId, found);
+            cacheIfCurrent(seen, fontImageId, found);
         } else if (ready()) {
             // Only a loaded ItemsAdder can say a font image is missing; before that it is just "not loaded yet".
-            glyphs.put(fontImageId, found);
-            if (reportedMissing.add(fontImageId)) {
+            if (cacheIfCurrent(seen, fontImageId, found) && reportedMissing.add(fontImageId)) {
                 logger.warning("ItemsAdder font image '" + fontImageId + "' not found; amounts in that currency use "
                         + "its bedrock-symbol instead.");
             }
@@ -128,10 +135,24 @@ public final class ItemsAdderSupport {
         return isPresent() && call(() -> bridge.ready(), false, "ready", "-");
     }
 
+    /** Writes a lookup's answer unless an {@link #invalidate()} happened since it started. */
+    private boolean cacheIfCurrent(int seen, String fontImageId, Optional<String> answer) {
+        synchronized (cacheLock) {
+            if (generation.get() != seen) {
+                return false;
+            }
+            glyphs.put(fontImageId, answer);
+            return true;
+        }
+    }
+
     /** Drops cached glyphs and missing-image reports; called on every ItemsAdder load and on the plugin's reload. */
     public void invalidate() {
-        glyphs.clear();
-        reportedMissing.clear();
+        synchronized (cacheLock) {
+            generation.incrementAndGet();
+            glyphs.clear();
+            reportedMissing.clear();
+        }
     }
 
     /**

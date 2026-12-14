@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RecoveryServiceTest {
@@ -140,5 +142,73 @@ class RecoveryServiceTest {
         long id = review("gems", 50);
         resolve(id, false);
         assertEquals(OptionalLong.of(10), fakeMoney.balance(STEVE).join());
+    }
+
+    // ------------------------------------------------------------------ disable (review item c)
+
+    @Test
+    void disableBetweenClaimAndPaymentPutsTheRowBackInReview() {
+        long id = review("gems", 50);
+        recovery.resolve(id, true, "Sam", done::add);
+        main.runOne();   // the row is read and claimed; the payment step is queued on the main thread
+        assertEquals(PurchaseStatus.REFUNDED, records.rows.get(id).status(), "claimed before paying");
+
+        recovery.close();   // disable: on a real server the queued payment step never runs
+        assertTrue(recovery.awaitOutstanding(Duration.ofSeconds(1)));
+
+        assertEquals(PurchaseStatus.REVIEW, records.rows.get(id).status(), "never left REFUNDED unpaid");
+        assertTrue(records.rows.get(id).detail().contains("stopped"), records.rows.get(id).detail());
+        main.drain();   // even if the queued step did run, it must not pay now
+        assertTrue(fakeMoney.calls.isEmpty(), "nothing paid");
+        assertTrue(done.isEmpty(), "no reply after disable");
+    }
+
+    @Test
+    void disableWithARefundWaitingForAnAnswerGoesBackToReview() {
+        CompletableFuture<TransferOutcome> never = new CompletableFuture<>();
+        money = new FakeMoney() {
+            @Override
+            public CompletableFuture<TransferOutcome> pay(UUID player, String account, long amount, String reason) {
+                return never;
+            }
+        };
+        long id = review("gems", 50);
+        recovery.resolve(id, true, "Sam", done::add);
+        main.drain();   // claimed, payment asked for, no answer yet
+
+        recovery.close();
+        assertFalse(recovery.awaitOutstanding(Duration.ofMillis(50)), "the payment never answered");
+
+        assertEquals(PurchaseStatus.REVIEW, records.rows.get(id).status());
+        assertTrue(records.rows.get(id).detail().contains("check the balance"), records.rows.get(id).detail());
+    }
+
+    @Test
+    void disableAfterAPaidRefundKeepsItRefunded() {
+        CompletableFuture<TransferOutcome> answer = new CompletableFuture<>();
+        money = new FakeMoney() {
+            @Override
+            public CompletableFuture<TransferOutcome> pay(UUID player, String account, long amount, String reason) {
+                return answer;
+            }
+        };
+        long id = review("gems", 50);
+        recovery.resolve(id, true, "Sam", done::add);
+        main.drain();
+
+        recovery.close();
+        answer.complete(TransferOutcome.SUCCESS);   // paid; its main-thread follow-up will never run
+        assertTrue(recovery.awaitOutstanding(Duration.ofSeconds(1)));
+
+        assertEquals(PurchaseStatus.REFUNDED, records.rows.get(id).status(), "the money moved: stays refunded");
+    }
+
+    @Test
+    void closedRecoveryRefusesNewResolves() {
+        long id = review("gems", 50);
+        recovery.close();
+        assertEquals(RecoveryService.Outcome.REFUND_FAILED, resolve(id, true));
+        assertEquals(PurchaseStatus.REVIEW, records.rows.get(id).status());
+        assertTrue(fakeMoney.calls.isEmpty());
     }
 }

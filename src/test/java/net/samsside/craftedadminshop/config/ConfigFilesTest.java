@@ -124,6 +124,16 @@ class ConfigFilesTest {
     }
 
     @Test
+    void theDefaultsFallbackNeverCarriesTheBundledServerContext() throws Exception {
+        Files.writeString(dir.resolve("config.yml"), "click-cooldown-ms: [unclosed\n");
+
+        ConfigFiles.Loaded loaded = ConfigFiles.loadOrDefaults(dir.toFile(), LOG);
+
+        // The bundled file says redsmp: a broken config on Testing must not grant with server=redsmp.
+        assertEquals("", loaded.settings().serverContext(), "permission grants unavailable until the file is fixed");
+    }
+
+    @Test
     void v1FilesAreMigratedThenLoaded() throws Exception {
         try (var in = getClass().getResourceAsStream("/v1/config.yml")) {
             Files.write(dir.resolve("config.yml"), in.readAllBytes());

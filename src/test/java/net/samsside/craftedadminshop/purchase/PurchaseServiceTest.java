@@ -800,4 +800,42 @@ class PurchaseServiceTest {
         assertEquals(List.of(true), toldFirst, "the player is told before the caller hears the result");
         assertFalse(service.isInFlight(STEVE));
     }
+
+    @Test
+    void reloadMidPurchaseUsesSnapshot() {
+        start(entry("key", 50, "gems", new Grant.CommandGrant("give {player} key 1", 0)));
+        money.balances.put(STEVE, 100L);
+        money.holdCharges = true;
+        click(STEVE, "key", false);
+        main.drain();
+        assertTrue(service.isInFlight(STEVE), "CraftedEconomy hasn't answered yet");
+
+        // /cas reload while the charge is out: new price, new grant, and the currency gone from config.yml.
+        Shop changed = new Shop(SHOP, "Shop", "material:CHEST", List.of(), "coins", "", 0, true, List.of(),
+                List.of(entry("key", 99, "gems", new Grant.CommandGrant("give {player} other 64", 0))));
+        catalog.swap(new LoadReport(Map.of(SHOP, changed), List.of(), List.of()));
+        Map<String, CurrencyDef> withoutGems = new LinkedHashMap<>(settings.currencies());
+        withoutGems.remove("gems");
+        settings = new Settings("test", settings.zone(), 0, 10, 0, false, SoundSet.SILENT, true, false, 30,
+                withoutGems);
+
+        money.answer(0, TransferOutcome.SUCCESS);
+        main.drain();
+
+        assertEquals(PurchaseResult.SUCCESS, last(), "the purchase finishes as it was clicked");
+        assertEquals(List.of("give Steve key 1"), console.ran, "the grant of the snapshot, not the reloaded one");
+        assertEquals(50L, money.balances.get(STEVE), "charged the clicked price once");
+        assertEquals(50, records.only().price());
+        assertEquals(PurchaseStatus.COMPLETE, records.only().status());
+
+        // The next click sees the reload.
+        afterCooldown();
+        assertEquals(PurchaseResult.CHANGED, click(STEVE, "key", 50, catalog.generation() - 1, false));
+    }
+
+    @Test
+    void permissionConstantsMatchPluginYmlNodes() {
+        assertEquals(net.samsside.craftedadminshop.command.Nodes.BYPASS_LIMITS, PurchaseService.PERM_BYPASS_LIMITS);
+        assertEquals(net.samsside.craftedadminshop.command.Nodes.REVIEW, PurchaseService.PERM_REVIEW);
+    }
 }

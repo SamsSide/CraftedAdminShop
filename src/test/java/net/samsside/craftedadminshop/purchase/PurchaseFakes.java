@@ -142,6 +142,19 @@ final class PurchaseFakes {
             throw new IllegalStateException("main queue never emptied");
         }
 
+        /** Runs the oldest queued task only; false when the queue was empty. */
+        boolean runOne() {
+            Runnable next;
+            synchronized (this) {
+                next = queue.poll();
+            }
+            if (next == null) {
+                return false;
+            }
+            next.run();
+            return true;
+        }
+
         /** Moves the clock, fires every timer now due, then drains. */
         void advance(long millis) {
             drain();

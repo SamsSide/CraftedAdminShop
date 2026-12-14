@@ -44,6 +44,12 @@ public record Settings(String serverContext, ZoneId zone, int clickCooldownMs, i
         currencies = Collections.unmodifiableMap(new LinkedHashMap<>(currencies));
     }
 
+    /** A copy with a blank server context: permission grants and ownership checks unavailable. */
+    public Settings withoutServerContext() {
+        return new Settings("", zone, clickCooldownMs, purchaseTimeoutSeconds, confirmDefaultThreshold,
+                bedrockUnicodeFallback, sounds, logConsole, logFile, logKeepDays, currencies);
+    }
+
     /** The currency for {@code id}, if it is defined and valid. */
     public Optional<CurrencyDef> currency(String id) {
         return Optional.ofNullable(currencies.get(id));

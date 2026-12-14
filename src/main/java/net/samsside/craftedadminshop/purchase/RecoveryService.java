@@ -10,9 +10,18 @@ import net.samsside.craftedadminshop.money.TransferOutcome;
 import net.samsside.craftedadminshop.store.PurchaseRow;
 import net.samsside.craftedadminshop.store.PurchaseStatus;
 
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -62,6 +71,20 @@ public final class RecoveryService {
     private final Waits waits;
     private final PurchaseLog log;
     private final Logger logger;
+    /** Refunds whose claim was asked for and whose payment step hasn't started yet. Main thread only. */
+    private final Map<Long, Claim> claiming = new HashMap<>();
+    /** CE / virtual refunds waiting for their answer. Written on main, read by disable. */
+    private final Map<Long, Paying> paying = new ConcurrentHashMap<>();
+    /** Row updates made while stopping; disable waits for them before the database closes. */
+    private final Set<CompletableFuture<?>> stopping = ConcurrentHashMap.newKeySet();
+    private volatile boolean closed;
+
+    private record Claim(PurchaseRow row, String claimDetail) {
+    }
+
+    private record Paying(PurchaseRow row, String claimDetail, String who, String by,
+                          CompletableFuture<TransferOutcome> transfer) {
+    }
 
     public RecoveryService(PurchaseRecords records, VirtualBalances virtual, Supplier<Optional<MoneyGateway>> money,
                            InventoryPort inventory, Supplier<Settings> settings, MainThread main, PurchaseLog log,
@@ -100,6 +123,11 @@ public final class RecoveryService {
      */
     public void resolve(long id, boolean refund, String staff, Consumer<Resolution> done) {
         String by = staff == null || staff.isBlank() ? "console" : staff;
+        if (closed) {
+            logger.warning("Resolve of purchase #" + id + " refused: the plugin is stopping.");
+            deliver(done, new Resolution(Outcome.REFUND_FAILED, id, Optional.empty(), ""));
+            return;
+        }
         call(() -> records.get(id)).whenComplete((found, error) -> main.execute(() -> {
             if (error != null) {
                 logger.log(Level.SEVERE, "Could not read purchase #" + id + " to resolve it", error);
@@ -139,8 +167,14 @@ public final class RecoveryService {
 
     private void refund(PurchaseRow row, String by, Consumer<Resolution> done) {
         String claimDetail = append(row.detail(), "refunded by " + by);
+        // Remembered before the claim is asked for: if the plugin stops before the payment step runs, close()
+        // puts the row back to REVIEW instead of leaving it REFUNDED with nothing paid.
+        claiming.put(row.id(), new Claim(row, claimDetail));
         call(() -> records.updateStatusIf(row.id(), PurchaseStatus.REVIEW, PurchaseStatus.REFUNDED, claimDetail))
                 .whenComplete((claimed, error) -> main.execute(() -> {
+                    if (claiming.remove(row.id()) == null) {
+                        return;   // stopped meanwhile: close() already put the row back to REVIEW
+                    }
                     if (error != null) {
                         logger.log(Level.SEVERE, "Could not claim purchase #" + row.id() + " for a refund", error);
                         deliver(done, new Resolution(Outcome.REFUND_FAILED, row.id(), Optional.of(row), price(row)));
@@ -193,7 +227,11 @@ public final class RecoveryService {
                     PurchaseService.ACTOR)).thenApply(balance -> TransferOutcome.SUCCESS);
         }
         long timeout = current.purchaseTimeoutSeconds() * 1000L;
+        paying.put(row.id(), new Paying(row, claimDetail, who, by, transfer));
         waits.onMain(transfer, timeout, (outcome, error) -> {
+                    if (paying.remove(row.id()) == null) {
+                        return;   // stopped meanwhile: awaitOutstanding settled the row
+                    }
                     if (error == null && outcome == TransferOutcome.SUCCESS) {
                         log.record(row.id(), PurchaseStatus.REFUNDED, row.playerName(), row.shopId(), row.entryId(),
                                 price);
@@ -208,10 +246,89 @@ public final class RecoveryService {
                                 done);
                     }
                 },
-                () -> unclaim(row, claimDetail, "refund by " + by + ": no answer from " + who + " within "
-                        + current.purchaseTimeoutSeconds() + "s; check the balance before trying again", done),
+                () -> {
+                    if (paying.remove(row.id()) == null) {
+                        return;
+                    }
+                    unclaim(row, claimDetail, "refund by " + by + ": no answer from " + who + " within "
+                            + current.purchaseTimeoutSeconds() + "s; check the balance before trying again", done);
+                },
                 (outcome, error) -> logger.warning("Late answer to the refund of purchase #" + row.id() + ": "
                         + (error != null ? Waits.describe(error) : outcome) + "; the row stays in review."));
+    }
+
+    /**
+     * Disable step 1 (main thread): new resolves are refused, and every refund that was claimed but whose payment step
+     * hasn't run yet goes back to REVIEW (on a stopping server that step never runs, so the row would otherwise show
+     * REFUNDED with nothing paid). Spec §9.6, review item (c).
+     */
+    public void close() {
+        closed = true;
+        for (Claim claim : List.copyOf(claiming.values())) {
+            backToReviewAtStop(claim.row(), claim.claimDetail(), "the plugin stopped before the refund was paid");
+        }
+        claiming.clear();
+    }
+
+    /**
+     * Disable step 2: blocks up to {@code timeout} for refunds still waiting on CraftedEconomy or the database. A refund
+     * that answered SUCCESS stays REFUNDED; one that failed, or has no answer, goes back to REVIEW (unknown: check the
+     * balance). Then waits, within the same budget, for those row updates. True when nothing was left unanswered.
+     */
+    public boolean awaitOutstanding(Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        boolean answered = waits.awaitOutstanding(timeout.toMillis());
+        for (Paying p : List.copyOf(paying.values())) {
+            paying.remove(p.row().id());
+            CompletableFuture<TransferOutcome> transfer = p.transfer();
+            if (!transfer.isDone()) {
+                backToReviewAtStop(p.row(), p.claimDetail(), "refund by " + p.by() + ": no answer from " + p.who()
+                        + " before the plugin stopped; check the balance before trying again");
+                continue;
+            }
+            TransferOutcome outcome;
+            try {
+                outcome = transfer.join();
+            } catch (RuntimeException e) {
+                backToReviewAtStop(p.row(), p.claimDetail(), "refund by " + p.by() + " outcome unknown ("
+                        + Waits.describe(Waits.unwrap(e)) + "); check the balance before trying again");
+                continue;
+            }
+            if (outcome == TransferOutcome.SUCCESS) {
+                log.record(p.row().id(), PurchaseStatus.REFUNDED, p.row().playerName(), p.row().shopId(),
+                        p.row().entryId(), price(p.row()));
+            } else {
+                backToReviewAtStop(p.row(), p.claimDetail(), "refund by " + p.by() + " failed: " + p.who()
+                        + " answered " + outcome);
+            }
+        }
+        boolean written = true;
+        for (CompletableFuture<?> update : List.copyOf(stopping)) {
+            long left = deadline - System.nanoTime();
+            try {
+                update.get(Math.max(0, left), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                written = false;
+            } catch (ExecutionException | TimeoutException e) {
+                written = false;
+            }
+        }
+        return answered && written;
+    }
+
+    /** At disable: a claimed row goes back to REVIEW straight from the database thread (no main-thread hop). */
+    private void backToReviewAtStop(PurchaseRow row, String claimDetail, String why) {
+        logger.severe("Purchase #" + row.id() + ": " + why + "; it is back in review.");
+        CompletableFuture<Boolean> update = call(() -> records.updateStatusIf(row.id(), PurchaseStatus.REFUNDED,
+                PurchaseStatus.REVIEW, append(claimDetail, why)));
+        stopping.add(update);
+        update.whenComplete((back, error) -> {
+            if (error != null) {
+                logger.log(Level.SEVERE, "Could not put purchase #" + row.id() + " back into review; it may show "
+                        + "REFUNDED but was not refunded: " + why, error);
+            }
+        });
     }
 
     /** Puts a claimed row back to REVIEW with the reason; the resolve reports REFUND_FAILED. */

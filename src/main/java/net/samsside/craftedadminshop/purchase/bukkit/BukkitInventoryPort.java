@@ -10,6 +10,7 @@ import net.samsside.craftedadminshop.purchase.SpaceCheck;
 import net.samsside.craftedadminshop.shop.Grant;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -19,7 +20,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -35,6 +38,8 @@ public final class BukkitInventoryPort implements InventoryPort {
 
     private final ItemsAdderSupport itemsAdder;
     private final Logger logger;
+    /** Materials already reported as having no item form. */
+    private final Set<Material> warnedNoItem = ConcurrentHashMap.newKeySet();
 
     public BukkitInventoryPort(ItemsAdderSupport itemsAdder, Logger logger) {
         this.itemsAdder = itemsAdder;
@@ -59,7 +64,7 @@ public final class BukkitInventoryPort implements InventoryPort {
             return false;
         }
         return switch (ref.get()) {
-            case ItemRef.MaterialRef material -> true;
+            case ItemRef.MaterialRef material -> isItem(material.material());
             case ItemRef.ItemsAdderRef custom -> itemsAdder.ready() && itemsAdder.isItemLoaded(custom.namespacedId());
         };
     }
@@ -264,9 +269,24 @@ public final class BukkitInventoryPort implements InventoryPort {
     private Optional<ItemStack> prototype(ItemRef ref) {
         return switch (ref) {
             case ItemRef.ItemsAdderRef custom -> itemsAdder.create(custom.namespacedId(), 1);
-            case ItemRef.MaterialRef material -> material.material().isItem()
+            case ItemRef.MaterialRef material -> isItem(material.material())
                     ? Optional.of(ItemStack.of(material.material(), 1)) : Optional.empty();
         };
+    }
+
+    /**
+     * {@link ItemRef} accepts any material name; one with no item form (water, a wall-only block) can't be held, paid
+     * or given, so it makes the currency or grant unavailable, with one warning per material.
+     */
+    private boolean isItem(Material material) {
+        if (material.isItem()) {
+            return true;
+        }
+        if (warnedNoItem.add(material)) {
+            logger.warning("material:" + material.name() + " has no item form; currencies and grants using it are "
+                    + "unavailable.");
+        }
+        return false;
     }
 
     /** Fresh stacks of {@code amount} units, each at most the item's max stack size. */

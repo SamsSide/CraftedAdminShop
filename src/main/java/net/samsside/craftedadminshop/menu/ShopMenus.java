@@ -122,9 +122,22 @@ public final class ShopMenus implements ShopOpener {
      * (its price may have changed). A shop that no longer exists closes the menu. No sound.
      */
     public void redrawAll(int generation) {
+        redraw(holder -> holder.generation() != generation);
+    }
+
+    /**
+     * Redraws every open shop menu in place whatever its generation (ItemsAdder reloaded: icons and currency glyphs
+     * may resolve differently now). Confirm and preview screens are left alone: their price and entry didn't change,
+     * and the shop redraws when they go back to it. Main thread.
+     */
+    public void refreshAll() {
+        redraw(holder -> holder instanceof ShopMenuHolder);
+    }
+
+    private void redraw(java.util.function.Predicate<BaseMenuHolder> which) {
         for (Player player : List.copyOf(d.plugin().getServer().getOnlinePlayers())) {
             BaseMenuHolder holder = openHolder(player);
-            if (holder == null || holder.generation() == generation) {
+            if (holder == null || !which.test(holder)) {
                 continue;
             }
             try {

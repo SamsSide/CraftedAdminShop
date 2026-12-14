@@ -86,7 +86,9 @@ public final class ConfigFiles {
 
     /**
      * Startup variant: if a file is broken, logs SEVERE and runs on the bundled defaults (the admin's
-     * file stays untouched on disk).
+     * file stays untouched on disk). The fallback never carries the bundled {@code server-context}: a broken
+     * config on a test server must not grant permissions in the production context, so permission grants and
+     * ownership checks stay unavailable until the file is fixed and reloaded.
      */
     public static Loaded loadOrDefaults(File dataFolder, Logger log) {
         try {
@@ -94,7 +96,11 @@ public final class ConfigFiles {
         } catch (LoadException failure) {
             log.log(Level.SEVERE, failure.getMessage() + " Running on the built-in defaults until it is fixed.",
                     failure.getCause() == null ? failure : failure.getCause());
-            return defaults();
+            Loaded fallback = defaults();
+            log.severe("server-context is blank while running on the built-in defaults: permission grants and "
+                    + "ownership checks are unavailable until config.yml is fixed and /cas reload is run.");
+            return new Loaded(fallback.settings().withoutServerContext(), fallback.messages(), fallback.menus(),
+                    fallback.warnings());
         }
     }
 

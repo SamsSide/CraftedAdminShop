@@ -105,4 +105,56 @@ class LimitCacheTest {
         assertFalse(cache.isReady(alice));
         assertEquals(0, cache.count(alice, sword, Period.TOTAL));
     }
+
+    @Test
+    void unreadyWaitsForAFreshLoadAndKeepsInFlightState() {
+        MovableClock clock = new MovableClock(Instant.parse("2026-04-15T12:00:00Z"));
+        LimitCache cache = new LimitCache(new LimitWindow(ZoneId.of("Europe/London")), clock);
+        Instant joined = clock.instant();
+        cache.load(alice, Counts.builder(joined).set(sword, Period.TOTAL, 1).build());
+        cache.loadGlobal(Counts.builder(joined).set(sword, Period.TOTAL, 5).build());
+        cache.reserve(alice, sword);
+        cache.reserveGlobal(sword);
+
+        // A reload adds a limit to apple: the counts held were read without it.
+        clock.now.set(Instant.parse("2026-04-15T12:05:00Z"));
+        Instant reload = clock.instant();
+        cache.unready(alice, reload);
+        cache.unreadyGlobal(reload);
+        assertFalse(cache.isReady(alice), "limited entries answer 'loading' until the new counts land");
+        assertFalse(cache.isGlobalReady());
+
+        // A load asked for before the reload (a late join query) must not make the player ready again.
+        cache.load(alice, Counts.builder(joined).set(sword, Period.TOTAL, 1).build());
+        cache.loadGlobal(Counts.builder(joined).set(sword, Period.TOTAL, 5).build());
+        assertFalse(cache.isReady(alice), "a load older than the reload is ignored");
+        assertFalse(cache.isGlobalReady());
+
+        // The reload's own query lands: apple now counts its rows, the in-flight reservation still holds.
+        cache.load(alice, Counts.builder(reload).set(sword, Period.TOTAL, 1).set(apple, Period.TOTAL, 2).build());
+        cache.loadGlobal(Counts.builder(reload).set(sword, Period.TOTAL, 5).build());
+        assertTrue(cache.isReady(alice));
+        assertTrue(cache.isGlobalReady());
+        assertEquals(2, cache.count(alice, apple, Period.TOTAL));
+        assertEquals(2, cache.count(alice, sword, Period.TOTAL), "1 counted + 1 reserved");
+        assertEquals(6, cache.globalCount(sword, Period.TOTAL), "5 counted + 1 reserved");
+        cache.commit(alice, sword);
+        assertEquals(2, cache.count(alice, sword, Period.TOTAL), "the reservation became a count");
+    }
+
+    @Test
+    void unreadyForAPlayerStillJoiningIgnoresTheOlderJoinLoad() {
+        MovableClock clock = new MovableClock(Instant.parse("2026-04-15T12:00:00Z"));
+        LimitCache cache = new LimitCache(new LimitWindow(ZoneId.of("Europe/London")), clock);
+        Instant joined = clock.instant();   // the join query was asked for here, with the old entry keys
+        clock.now.set(Instant.parse("2026-04-15T12:00:01Z"));
+        Instant reload = clock.instant();
+        cache.unready(alice, reload);
+
+        cache.load(alice, Counts.empty(joined));
+        assertFalse(cache.isReady(alice), "the join load misses the entries the reload limited");
+        cache.load(alice, Counts.builder(reload).set(apple, Period.TOTAL, 3).build());
+        assertTrue(cache.isReady(alice));
+        assertEquals(3, cache.count(alice, apple, Period.TOTAL));
+    }
 }

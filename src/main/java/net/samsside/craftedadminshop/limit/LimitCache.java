@@ -79,6 +79,23 @@ public final class LimitCache {
         if (t != null) t.commit(key, clock.instant());
     }
 
+    /**
+     * The player's loaded counts no longer cover every limited entry (a reload added or changed limits): until a load
+     * asked for at or after {@code since} lands, {@link #isReady} is false, so limited entries answer
+     * {@code purchase.loading} instead of under-counting. Reservations and commits are kept. For a player whose join
+     * load is still coming, that (older) load is ignored too. Online players only ({@link #forget} on quit). Take
+     * {@code since} from this cache's clock on the main thread before submitting the new query.
+     */
+    public void unready(UUID player, Instant since) {
+        players.computeIfAbsent(Objects.requireNonNull(player, "player"), k -> new Tally())
+                .unready(Objects.requireNonNull(since, "since"));
+    }
+
+    /** As {@link #unready} for the global counts. */
+    public void unreadyGlobal(Instant since) {
+        global.unready(Objects.requireNonNull(since, "since"));
+    }
+
     /** Drops everything held for a player (quit). Their purchase rows still count at the next load. */
     public void forget(UUID player) {
         players.remove(player);
@@ -115,6 +132,7 @@ public final class LimitCache {
     public void clear() {
         players.clear();
         global.loaded = null;
+        global.floor = null;
         global.reserved.clear();
         global.commits.clear();
     }
@@ -122,16 +140,24 @@ public final class LimitCache {
     /** One set of loaded counts, commits since the load and open reservations. */
     private final class Tally {
         Counts loaded;
+        /** Loads read before this moment are ignored (set by {@link #unready}). */
+        Instant floor;
         final Map<EntryKey, Integer> reserved = new HashMap<>();
         final Map<EntryKey, List<Instant>> commits = new HashMap<>();
 
         void load(Counts counts) {
             Objects.requireNonNull(counts, "counts");
             if (loaded != null && counts.asOf().isBefore(loaded.asOf())) return; // a stale load arrived late
+            if (floor != null && counts.asOf().isBefore(floor)) return;            // read before a reload
             loaded = counts;
             Instant asOf = counts.asOf();
             commits.values().forEach(list -> list.removeIf(at -> at.isBefore(asOf)));
             commits.values().removeIf(List::isEmpty);
+        }
+
+        void unready(Instant since) {
+            loaded = null;
+            if (floor == null || since.isAfter(floor)) floor = since;
         }
 
         long count(EntryKey key, Period period, Instant now) {
