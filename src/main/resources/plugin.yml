@@ -2,28 +2,52 @@ name: CraftedAdminShop
 version: '${project.version}'
 author: SamsSide
 main: net.samsside.craftedadminshop.CraftedAdminShop
-api-version: '1.21'
-description: Console-driven admin shop backend, triggered by DeluxeMenus.
+api-version: '26.3'
+description: Config-file shops with their own menus, currencies, limits and a purchase log.
 
-# All three are optional. The plugin enables and runs without any of them:
-#   Vault          - required for any buy/sell to succeed (otherwise: economy-unavailable)
-#   PlaceholderAPI - optional, only used to expose price/amount/name placeholders
-#   ItemsAdder     - optional, only used for shop entries whose item is a namespace:id
-softdepend: [Vault, PlaceholderAPI, ItemsAdder]
+# All optional; each is reached only once the plugin is confirmed enabled.
+softdepend: [CraftedEconomy, ItemsAdder, LuckPerms, PlaceholderAPI, floodgate]
 
 commands:
   craftedadminshop:
-    description: Root command for CraftedAdminShop. Intended to be fired from console by DeluxeMenus.
+    description: Root command for CraftedAdminShop (staff only; there is no player command).
     aliases: [cas]
-    usage: /craftedadminshop <buy|sell|reload>
+    permission: craftedadminshop.admin.command
+    usage: /cas <open|reload|history|review|resolve|currency|limits>
 
 permissions:
-  craftedadminshop.buy:
-    description: Allows running '/craftedadminshop buy <entryId> <playerName>'.
+  craftedadminshop.admin.command:
+    description: Allows running /craftedadminshop at all.
     default: op
-  craftedadminshop.sell:
-    description: Allows running '/craftedadminshop sell <entryId> <playerName>'.
+  craftedadminshop.admin.open:
+    description: Allows '/cas open' to open a shop for a player.
     default: op
-  craftedadminshop.reload:
-    description: Allows running '/craftedadminshop reload'.
+  craftedadminshop.admin.reload:
+    description: Allows '/cas reload'.
     default: op
+  craftedadminshop.admin.history:
+    description: Allows '/cas history'.
+    default: op
+  craftedadminshop.admin.review:
+    description: Allows '/cas review' and '/cas resolve'.
+    default: op
+  craftedadminshop.admin.currency:
+    description: Allows '/cas currency'.
+    default: op
+  craftedadminshop.admin.limits:
+    description: Allows '/cas limits'.
+    default: op
+  craftedadminshop.admin:
+    description: All CraftedAdminShop staff permissions.
+    default: op
+    children:
+      craftedadminshop.admin.command: true
+      craftedadminshop.admin.open: true
+      craftedadminshop.admin.reload: true
+      craftedadminshop.admin.history: true
+      craftedadminshop.admin.review: true
+      craftedadminshop.admin.currency: true
+      craftedadminshop.admin.limits: true
+  craftedadminshop.bypass.limits:
+    description: Exempts a player from purchase limits.
+    default: false
