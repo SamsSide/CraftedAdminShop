@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.shop;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,7 +35,7 @@ final class ShopFixtures {
             currencies.put(def.id(), def);
         }
         return new Settings("test", ZoneId.of("UTC"), 300, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), true, true, 30,
+                SoundSet.SILENT, true, true, 30,
                 currencies);
     }
 

@@ -12,7 +12,7 @@
 # ============================================================================
 
 # Internal schema version. Do not edit by hand - the plugin maintains it.
-config-version: 2
+config-version: 3
 
 # The LuckPerms "server" context used for permission grants and for checking
 # whether a player already owns something. Every permission this plugin grants
@@ -38,12 +38,79 @@ confirm:
   # at least this much. 0 = only one-time items (cosmetics, tags) ask.
   default-threshold: 0
 
-# Feedback sounds as vanilla sound keys (entity.player.levelup, ui.button.click).
-# Leave a value empty ("") for silence. An invalid key is silent and logs a warning.
+# The shared menu sound set, the same on every Crafted Survival menu. Sounds play
+# only to the player who clicked (never the room), at the player's own sound
+# volume. One sound per click: a buy plays 'success' or 'error' instead of 'click'.
+# Filler and empty slots are silent. Per event:
+#   sound   a vanilla sound key (ui.button.click, minecraft:entity.player.levelup).
+#           "" = that event is silent. An unknown key is silent and logs one
+#           warning when the file is loaded.
+#   volume  0-2 (clamped). 1 is full volume.
+#   pitch   0.5-2 (clamped). 1 is the normal pitch, higher is squeakier.
 sounds:
-  purchase: entity.player.levelup
-  refused: entity.villager.no
-  click: ui.button.click
+  # false = every menu and purchase sound off.
+  enabled: true
+
+  # A shop menu opens (from /cas open or an NPC; an NPC click plays only this).
+  open:
+    sound: item.book.page_turn
+    volume: 0.6
+    pitch: 1.0
+
+  # A button: a category tab, preview.
+  click:
+    sound: ui.button.click
+    volume: 0.4
+    pitch: 1.0
+
+  # Back, close or cancel.
+  back:
+    sound: ui.button.click
+    volume: 0.4
+    pitch: 0.8
+
+  # Next or previous page.
+  page:
+    sound: item.book.page_turn
+    volume: 0.6
+    pitch: 1.3
+
+  # A purchase went through.
+  success:
+    sound: entity.experience_orb.pickup
+    volume: 0.7
+    pitch: 1.2
+
+  # A big reward (level-up, rare win, prize).
+  big-reward:
+    sound: entity.player.levelup
+    volume: 0.7
+    pitch: 1.0
+
+  # A refusal: not enough money, no permission, locked, sold out, a failed or
+  # refunded purchase.
+  error:
+    sound: block.note_block.bass
+    volume: 0.8
+    pitch: 0.6
+
+  # A setting switched on.
+  toggle-on:
+    sound: block.note_block.pling
+    volume: 0.6
+    pitch: 1.6
+
+  # A setting switched off.
+  toggle-off:
+    sound: block.note_block.pling
+    volume: 0.6
+    pitch: 0.8
+
+  # The "Are you sure?" screen opened.
+  confirm:
+    sound: block.note_block.chime
+    volume: 0.6
+    pitch: 1.0
 
 logging:
   # One console line for every finished purchase.

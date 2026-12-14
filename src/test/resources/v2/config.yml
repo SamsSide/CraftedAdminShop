@@ -1,0 +1,112 @@
+# ============================================================================
+#  CraftedAdminShop - config.yml
+#  ---------------------------------------------------------------------------
+#  Behaviour and currencies. Shops live in plugins/CraftedAdminShop/shops/<id>.yml
+#  (one file per shop, applied with /cas reload). Menus and their wording are in
+#  menus.yml, every chat message is in messages.yml.
+#
+#  On every startup and reload this file is merged with the copy bundled in the
+#  jar: brand-new keys are added, and every value and comment you have written is
+#  kept. Your 'currencies' section is never touched by the merge, so currencies
+#  you delete stay deleted.
+# ============================================================================
+
+# Internal schema version. Do not edit by hand - the plugin maintains it.
+config-version: 2
+
+# The LuckPerms "server" context used for permission grants and for checking
+# whether a player already owns something. Every permission this plugin grants
+# is set with server=<this value>. Leave blank and permission grants are
+# unavailable (one error is logged at startup).
+server-context: redsmp
+
+# The time zone for daily, weekly and monthly limits. Weeks run Monday to Sunday
+# (ISO weeks), every period resets at 00:00 in this zone. An unknown zone
+# falls back to UTC with a warning.
+timezone: Europe/London
+
+# Clicks on shop entries closer together than this (per player) are ignored.
+# Range 0-2000 milliseconds.
+click-cooldown-ms: 450
+
+# A charge or grant that has no answer after this many seconds is put in review
+# for staff (/cas review) instead of being guessed at. Range 3-60.
+purchase-timeout-seconds: 10
+
+confirm:
+  # Shops without their own 'confirm-at' ask "Are you sure?" when the price is
+  # at least this much. 0 = only one-time items (cosmetics, tags) ask.
+  default-threshold: 0
+
+# Feedback sounds as vanilla sound keys (entity.player.levelup, ui.button.click).
+# Leave a value empty ("") for silence. An invalid key is silent and logs a warning.
+sounds:
+  purchase: block.note_block.pling
+  refused: ""
+  click: ui.button.click
+
+logging:
+  # One console line for every finished purchase.
+  console: true
+  # Also append each purchase to logs/purchases-YYYY-MM-DD.log
+  file: true
+  # Daily log files older than this many days are deleted at startup (1-3650).
+  keep-days: 30
+
+bedrock:
+  # Off by default: everybody, Java and Bedrock, sees the Figma icon after an
+  # amount (the Bedrock resource pack carries the ItemsAdder icons). Turn it on
+  # and Floodgate (Bedrock) players get each currency's 'bedrock-symbol' as text
+  # instead. Anyone also gets the symbol when the icon can't be found.
+  unicode-fallback: false
+
+# ----------------------------------------------------------------------------
+#  Currencies
+#  Each key is a currency id (lower case letters, digits and _, up to 32). A
+#  shop (and each entry) names the currency it charges in. A currency that is
+#  invalid is disabled with a warning and the shops using it won't load.
+#
+#    type            craftedeconomy | item | virtual
+#                      craftedeconomy  a player's CraftedEconomy balance (whole numbers)
+#                      item            taken from the player's inventory (see 'item')
+#                      virtual         a balance this plugin keeps itself; change it with
+#                                      /cas currency or a 'currency' grant
+#    account         craftedeconomy only: the CraftedEconomy system account that
+#                    purchases are paid into (and refunds come out of)
+#    item            item only: itemsadder:<namespace:id> (matches by ItemsAdder id only)
+#                    or material:<MATERIAL> (matches only unnamed, unmodified items)
+#    name            plural word ("diamonds"), name-singular the singular ("diamond")
+#    amount-format   MiniMessage around the amount: <amount> is the grouped number
+#    icon            ItemsAdder font image id ("namespace:image") shown after the
+#                    amount; "" = no icon, the bedrock-symbol is used instead
+#    bedrock-symbol  plain text symbol used when the icon is unavailable, or for
+#                    Bedrock players when bedrock.unicode-fallback is on
+# ----------------------------------------------------------------------------
+currencies:
+  money:
+    type: craftedeconomy
+    account: shop
+    name: "money"
+    name-singular: "money"
+    amount-format: "<aqua><amount></aqua>"
+    icon: ""
+    bedrock-symbol: "♦"
+
+  # An item currency, taken from the inventory. Remove the leading '#' to use it.
+  # points:
+  #   type: item
+  #   item: "material:EMERALD"
+  #   name: "emeralds"
+  #   name-singular: "emerald"
+  #   amount-format: "<green><amount></green>"
+  #   icon: ""
+  #   bedrock-symbol: "✦"
+
+  # A virtual currency kept by this plugin.
+  # tokens:
+  #   type: virtual
+  #   name: "tokens"
+  #   name-singular: "token"
+  #   amount-format: "<gold><amount></gold>"
+  #   icon: ""
+  #   bedrock-symbol: "✪"

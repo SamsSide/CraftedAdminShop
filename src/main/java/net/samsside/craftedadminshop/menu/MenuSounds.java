@@ -1,5 +1,6 @@
 package net.samsside.craftedadminshop.menu;
 
+import net.samsside.craftedadminshop.config.SoundEvent;
 import org.bukkit.entity.Player;
 
 /** Plays the shared menu sound for an event. Main thread. */

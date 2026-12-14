@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.purchase;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.integration.LuckPermsGateway;
 import net.samsside.craftedadminshop.money.MoneyGateway;
 import net.samsside.craftedadminshop.purchase.PurchaseFakes.FakeConsole;
@@ -63,7 +64,7 @@ class GrantRunnerTest {
         CurrencyDef gems = new CurrencyDef("gems", CurrencyType.CRAFTEDECONOMY, "", "shop", "gems", "gem",
                 "<aqua><amount></aqua>", "", "♦");
         settings = new Settings("test", ZoneId.of("UTC"), 0, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), true, false, 30,
+                SoundSet.SILENT, true, false, 30,
                 Map.of("gems", gems));
     }
 

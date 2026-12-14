@@ -1,5 +1,6 @@
 package net.samsside.craftedadminshop.menu;
 
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.purchase.PurchaseResult;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;

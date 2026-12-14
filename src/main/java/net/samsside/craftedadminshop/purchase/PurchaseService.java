@@ -1,6 +1,5 @@
 package net.samsside.craftedadminshop.purchase;
 
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -9,6 +8,7 @@ import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Messages;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.currency.CurrencyFormat;
 import net.samsside.craftedadminshop.currency.CurrencyService;
 import net.samsside.craftedadminshop.currency.ItemCurrency;
@@ -54,7 +54,7 @@ import java.util.logging.Logger;
 /**
  * The purchase pipeline (spec §9): one locked check → charge → grant → record step per click.
  *
- * <p><b>Checks</b> (§9.2), in order, on the main thread; a refusal sends its message and {@code sounds.refused} and
+ * <p><b>Checks</b> (§9.2), in order, on the main thread; a refusal sends its message and the {@code error} sound and
  * takes nothing: in flight ({@code busy}) / click cooldown (ignored silently) → generation and price
  * ({@code changed}) → shop and entry enabled, {@code buy-permission}, currency and every grant's integration →
  * ownership + {@link PendingOwned} → limits + reservations → space → funds → confirm. Then the player is marked
@@ -613,7 +613,7 @@ public final class PurchaseService {
         writeFinal(p, PurchaseStatus.COMPLETE);
         d.players().tell(p.id, "purchase.success", p.itemTag(), amountTag("price", p.id, p.currency, p.entry.price()));
         tellBalance(p);
-        sound(p.id, p.settings.sounds().purchase());
+        sound(p.id, SoundEvent.SUCCESS);
         finish(p, PurchaseResult.SUCCESS);
     }
 
@@ -672,7 +672,7 @@ public final class PurchaseService {
         d.logger().warning("Purchase refunded: " + describe(p) + " — " + p.detail());
         d.players().tell(p.id, "purchase.refunded", p.itemTag(),
                 amountTag("price", p.id, p.currency, p.entry.price()));
-        sound(p.id, p.settings.sounds().refused());
+        sound(p.id, SoundEvent.ERROR);
         finish(p, PurchaseResult.REFUNDED);
     }
 
@@ -686,7 +686,7 @@ public final class PurchaseService {
         writeFinal(p, PurchaseStatus.REVIEW);
         d.logger().severe("Purchase needs review: " + describe(p) + " — " + p.detail());
         d.players().tell(p.id, "purchase.review", p.itemTag());
-        sound(p.id, p.settings.sounds().refused());
+        sound(p.id, SoundEvent.ERROR);
         String player = p.req.playerName();
         p.row.whenComplete((rowId, error) -> d.main().execute(() -> d.players().alertStaff(PERM_REVIEW,
                 "purchase.staff-alert",
@@ -705,7 +705,7 @@ public final class PurchaseService {
             writeFinal(p, PurchaseStatus.FAILED);
         }
         d.players().tell(p.id, key, resolvers);
-        sound(p.id, p.settings.sounds().refused());
+        sound(p.id, SoundEvent.ERROR);
         finish(p, result);
     }
 
@@ -716,7 +716,7 @@ public final class PurchaseService {
         }
         releaseHolds(p);
         writeFinal(p, PurchaseStatus.FAILED);
-        sound(p.id, p.settings.sounds().refused());
+        sound(p.id, SoundEvent.ERROR);
         settle(p);
         // The cached hint said "enough", so read the real balance first; the caller hears the result only after
         // the player has been told. A balance that doesn't come back in time is shown from the cache.
@@ -895,7 +895,7 @@ public final class PurchaseService {
     private void refuse(PurchaseRequest req, PurchaseResult result, Consumer<PurchaseResult> done, String key,
                         TagResolver... resolvers) {
         d.players().tell(req.player(), key, resolvers);
-        sound(req.player(), d.settings().get().sounds().refused());
+        sound(req.player(), SoundEvent.ERROR);
         deliver(done, result);
     }
 
@@ -907,8 +907,8 @@ public final class PurchaseService {
         }
     }
 
-    private void sound(UUID player, Optional<Key> sound) {
-        sound.ifPresent(key -> d.players().sound(player, key));
+    private void sound(UUID player, SoundEvent event) {
+        d.players().sound(player, event);
     }
 
     private TagResolver amountTag(String name, UUID viewer, CurrencyDef currency, long amount) {

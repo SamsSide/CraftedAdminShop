@@ -78,7 +78,7 @@ class ConfigFilesTest {
         assertEquals("mine", loaded.settings().serverContext());
         assertEquals(500, loaded.settings().clickCooldownMs());
         YamlConfiguration merged = YamlConfiguration.loadConfiguration(dir.resolve("config.yml").toFile());
-        assertEquals(2, merged.getInt("config-version"));
+        assertEquals(3, merged.getInt("config-version"));
         assertEquals(10, merged.getInt("purchase-timeout-seconds"));
         assertTrue(Files.exists(dir.resolve("config.yml.bak")), "the pre-merge copy is kept");
     }
@@ -133,7 +133,8 @@ class ConfigFilesTest {
 
         assertTrue(Files.exists(dir.resolve("config-v1.yml.bak")));
         assertFalse(loaded.settings().logConsole());
-        assertEquals("minecraft:block.note_block.pling", loaded.settings().sounds().purchase().orElseThrow().asString());
+        assertEquals("minecraft:block.note_block.pling",
+                loaded.settings().sounds().resolve(SoundEvent.SUCCESS).orElseThrow().key().asString());
         assertTrue(loaded.warnings().isEmpty(), loaded.warnings().toString());
     }
 }

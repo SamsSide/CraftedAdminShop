@@ -59,7 +59,7 @@ public final class ConfigFiles {
         if (!dataFolder.isDirectory() && !dataFolder.mkdirs()) {
             throw new LoadException("Could not create " + dataFolder, null);
         }
-        ConfigMigration.migrateIfV1(dataFolder, log);
+        ConfigMigration.migrateOldFiles(dataFolder, log);
 
         merge(dataFolder, CONFIG, Set.of("currencies"), log);
         merge(dataFolder, MESSAGES, Set.of(), log);

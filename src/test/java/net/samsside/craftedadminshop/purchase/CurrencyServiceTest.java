@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.purchase;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.currency.CurrencyService;
 import net.samsside.craftedadminshop.integration.BedrockCheck;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class CurrencyServiceTest {
     private final CurrencyDef points = new CurrencyDef("points", CurrencyType.VIRTUAL, "", "", "points", "point",
             "<aqua><amount></aqua>", "", "♦");
     private final Settings settings = new Settings("test", ZoneId.of("UTC"), 0, 10, 0, false,
-            new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), false, false, 30,
+            SoundSet.SILENT, false, false, 30,
             Map.of("points", points));
 
     /** A virtual store whose balance reads wait until the test answers them. */

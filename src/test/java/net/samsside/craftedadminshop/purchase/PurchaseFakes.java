@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.purchase;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.samsside.craftedadminshop.config.CurrencyDef;
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.currency.ItemCurrency;
 import net.samsside.craftedadminshop.currency.StackView;
 import net.samsside.craftedadminshop.integration.LuckPermsGateway;
@@ -172,7 +173,7 @@ final class PurchaseFakes {
         final Map<UUID, Set<String>> permissions = new HashMap<>();
         final Map<UUID, Set<String>> owned = new HashMap<>();
         final List<Told> told = new ArrayList<>();
-        final List<Key> sounds = new ArrayList<>();
+        final List<SoundEvent> sounds = new ArrayList<>();
         final List<String> staffAlerts = new ArrayList<>();
         final Map<String, List<TagResolver>> lastResolvers = new HashMap<>();
 
@@ -214,8 +215,8 @@ final class PurchaseFakes {
         }
 
         @Override
-        public void sound(UUID player, Key sound) {
-            sounds.add(sound);
+        public void sound(UUID player, SoundEvent event) {
+            sounds.add(event);
         }
 
         @Override

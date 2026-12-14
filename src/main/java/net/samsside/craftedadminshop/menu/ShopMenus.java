@@ -7,6 +7,7 @@ import net.samsside.craftedadminshop.config.MenuConfig;
 import net.samsside.craftedadminshop.config.MenuConfig.MenuSpec;
 import net.samsside.craftedadminshop.config.Messages;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.currency.CurrencyService;
 import net.samsside.craftedadminshop.integration.BedrockCheck;
 import net.samsside.craftedadminshop.integration.ItemsAdderSupport;

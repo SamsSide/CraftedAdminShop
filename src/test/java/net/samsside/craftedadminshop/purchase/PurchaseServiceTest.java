@@ -5,6 +5,8 @@ import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Messages;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundEvent;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.currency.CurrencyService;
 import net.samsside.craftedadminshop.integration.BedrockCheck;
 import net.samsside.craftedadminshop.integration.LuckPermsGateway;
@@ -114,7 +116,7 @@ class PurchaseServiceTest {
             currencies.put(def.id(), def);
         }
         return new Settings("test", zone, cooldownMs, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), true, false, 30,
+                SoundSet.SILENT, true, false, 30,
                 currencies);
     }
 
@@ -206,6 +208,7 @@ class PurchaseServiceTest {
         assertEquals(1, limits.count(STEVE, new EntryKey(SHOP, "key"), Period.DAY), "reservation became a count");
         assertFalse(service.isInFlight(STEVE));
         assertEquals(List.of("purchase.success", "purchase.balance"), players.keysFor(STEVE));
+        assertEquals(List.of(SoundEvent.SUCCESS), players.sounds, "one SUCCESS sound for one click");
         assertEquals(1L, mirror.player(STEVE, new EntryKey(SHOP, "key"), Period.DAY).orElse(-1));
     }
 
@@ -220,6 +223,7 @@ class PurchaseServiceTest {
         assertTrue(inventory.given.isEmpty());
         assertTrue(records.rows.isEmpty());
         assertEquals(List.of("purchase.not-enough"), players.keysFor(STEVE));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds, "one ERROR sound for the refusal");
         assertFalse(service.isInFlight(STEVE));
     }
 
@@ -234,6 +238,7 @@ class PurchaseServiceTest {
         assertEquals(10, inventory.coins(STEVE));
         assertTrue(luckPerms.granted.isEmpty());
         assertEquals(List.of("purchase.owned"), players.keysFor(STEVE));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds);
     }
 
     @Test
@@ -301,6 +306,7 @@ class PurchaseServiceTest {
         clock.advanceMillis(100);
         assertEquals(PurchaseResult.COOLDOWN, click(STEVE, "key", false));
         assertEquals(told, players.told.size(), "ignored silently");
+        assertEquals(List.of(SoundEvent.SUCCESS), players.sounds, "the ignored click makes no sound");
         assertEquals(16, inventory.coins(STEVE), "charged once");
 
         clock.advanceMillis(400);
@@ -422,6 +428,7 @@ class PurchaseServiceTest {
         assertEquals(PurchaseStatus.REFUNDED, records.only().status());
         assertEquals(0, limits.count(STEVE, new EntryKey(SHOP, "key"), Period.DAY), "reservation released");
         assertEquals(List.of("purchase.refunded"), players.keysFor(STEVE));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds, "REFUNDED sounds as an error, once");
         assertTrue(players.staffAlerts.isEmpty());
     }
 
@@ -457,6 +464,7 @@ class PurchaseServiceTest {
         assertTrue(row.detail().contains("grants 1/2 ran"), row.detail());
         assertEquals(1, limits.count(STEVE, new EntryKey(SHOP, "bundle"), Period.DAY), "review counts");
         assertEquals(List.of("purchase.review"), players.keysFor(STEVE));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds, "REVIEW sounds as an error, once");
         assertEquals(List.of(PurchaseService.PERM_REVIEW + " purchase.staff-alert"), players.staffAlerts);
         assertFalse(service.isInFlight(STEVE));
     }
@@ -532,6 +540,7 @@ class PurchaseServiceTest {
         assertEquals(PurchaseStatus.FAILED, records.only().status());
         assertTrue(inventory.given.isEmpty());
         assertTrue(players.keysFor(STEVE).contains("purchase.not-enough"));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds, "one ERROR sound after the charge was refused");
     }
 
     @Test
@@ -575,6 +584,7 @@ class PurchaseServiceTest {
         assertEquals(PurchaseResult.CONFIRM_NEEDED, click(STEVE, "key", false));
         assertEquals(10, inventory.coins(STEVE));
         assertTrue(players.told.isEmpty(), "the caller opens the confirm screen; no chat line");
+        assertTrue(players.sounds.isEmpty(), "the confirm screen plays CONFIRM itself; the service plays nothing");
 
         afterCooldown();
         assertEquals(PurchaseResult.SUCCESS, click(STEVE, "key", true));
@@ -627,6 +637,7 @@ class PurchaseServiceTest {
         start(locked);
         inventory.setCoins(STEVE, 0, 10);
         assertEquals(PurchaseResult.LOCKED, click(STEVE, "vip", false));
+        assertEquals(List.of(SoundEvent.ERROR), players.sounds);
         players.permissions.put(STEVE, java.util.Set.of("shop.vip"));
         afterCooldown();
         assertEquals(PurchaseResult.SUCCESS, click(STEVE, "vip", false));

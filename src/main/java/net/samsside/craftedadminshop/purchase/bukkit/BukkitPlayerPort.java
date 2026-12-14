@@ -1,12 +1,12 @@
 package net.samsside.craftedadminshop.purchase.bukkit;
 
-import net.kyori.adventure.key.Key;
-import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.samsside.craftedadminshop.config.Messages;
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.integration.BedrockCheck;
 import net.samsside.craftedadminshop.integration.LuckPermsGateway;
 import net.samsside.craftedadminshop.integration.PlaceholderText;
+import net.samsside.craftedadminshop.menu.MenuSounds;
 import net.samsside.craftedadminshop.purchase.PlayerPort;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -21,9 +21,11 @@ public final class BukkitPlayerPort implements PlayerPort {
     private final Supplier<Messages> messages;
     private final BedrockCheck bedrock;
     private final Supplier<Optional<LuckPermsGateway>> luckPerms;
+    private final MenuSounds sounds;
 
     public BukkitPlayerPort(Supplier<Messages> messages, BedrockCheck bedrock,
-                            Supplier<Optional<LuckPermsGateway>> luckPerms) {
+                            Supplier<Optional<LuckPermsGateway>> luckPerms, MenuSounds sounds) {
+        this.sounds = sounds;
         this.messages = messages;
         this.bedrock = bedrock;
         this.luckPerms = luckPerms;
@@ -72,10 +74,10 @@ public final class BukkitPlayerPort implements PlayerPort {
     }
 
     @Override
-    public void sound(UUID id, Key sound) {
+    public void sound(UUID id, SoundEvent event) {
         Player player = player(id);
         if (player != null) {
-            player.playSound(Sound.sound(sound, Sound.Source.MASTER, 1f, 1f));
+            sounds.play(player, event);
         }
     }
 

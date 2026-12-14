@@ -1,6 +1,7 @@
 package net.samsside.craftedadminshop.log;
 
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.store.PurchaseStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,7 +28,7 @@ class PurchaseLogTest {
 
     private static Settings settings(boolean file, int keepDays) {
         return new Settings("test", ZoneId.of("Europe/London"), 300, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), false, file, keepDays,
+                SoundSet.SILENT, false, file, keepDays,
                 Map.of());
     }
 

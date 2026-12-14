@@ -5,6 +5,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.MenuConfig.MenuSpec;
+import net.samsside.craftedadminshop.config.SoundEvent;
 import net.samsside.craftedadminshop.shop.Entry;
 import net.samsside.craftedadminshop.shop.Grant;
 import net.samsside.craftedadminshop.shop.Shop;

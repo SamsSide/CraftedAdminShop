@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.shop;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -33,7 +34,7 @@ class NetworkShopsTest {
         currencies.put("tokens", new CurrencyDef("tokens", CurrencyType.ITEM, "material:GOLD_NUGGET", "", "tokens",
                 "token", "<gold><amount></gold>", "", "✪"));
         Settings settings = new Settings("redsmp", ZoneId.of("UTC"), 300, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), true, true, 30, currencies);
+                SoundSet.SILENT, true, true, 30, currencies);
 
         LoadReport report = ShopLoader.loadAll(new File(folder), settings);
 

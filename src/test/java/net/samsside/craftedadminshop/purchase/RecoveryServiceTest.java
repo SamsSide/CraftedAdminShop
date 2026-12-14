@@ -3,6 +3,7 @@ package net.samsside.craftedadminshop.purchase;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.log.PurchaseLog;
 import net.samsside.craftedadminshop.money.MoneyGateway;
 import net.samsside.craftedadminshop.money.TransferOutcome;
@@ -69,7 +70,7 @@ class RecoveryServiceTest {
         currencies.put("coins", new CurrencyDef("coins", CurrencyType.ITEM, "material:EMERALD", "", "coins", "coin",
                 "<green><amount></green>", "", "●"));
         Settings settings = new Settings("test", ZoneId.of("UTC"), 0, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), false, false, 30,
+                SoundSet.SILENT, false, false, 30,
                 currencies);
         Logger logger = Logger.getLogger("RecoveryServiceTest");
         recovery = new RecoveryService(records, virtual, () -> Optional.of(money), inventory, () -> settings, main,

@@ -1,6 +1,5 @@
 package net.samsside.craftedadminshop.config;
 
-import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.time.DateTimeException;
@@ -23,20 +22,16 @@ import java.util.regex.Pattern;
  * @param purchaseTimeoutSeconds  3..60
  * @param confirmDefaultThreshold price at/over which a buy confirms for shops without {@code confirm-at}
  * @param bedrockUnicodeFallback  Floodgate viewers get {@code bedrock-symbol} instead of the font icon
- * @param sounds                  feedback sounds, empty = silent
+ * @param sounds                  the shared menu sound set ({@code sounds:}), silent events absent
  * @param logConsole              one INFO line per finished purchase
  * @param logFile                 also append to {@code logs/purchases-YYYY-MM-DD.log}
  * @param logKeepDays             1..3650
  * @param currencies              enabled currencies by id, in file order
  */
 public record Settings(String serverContext, ZoneId zone, int clickCooldownMs, int purchaseTimeoutSeconds,
-                       long confirmDefaultThreshold, boolean bedrockUnicodeFallback, Sounds sounds,
+                       long confirmDefaultThreshold, boolean bedrockUnicodeFallback, SoundSet sounds,
                        boolean logConsole, boolean logFile, int logKeepDays,
                        Map<String, CurrencyDef> currencies) {
-
-    /** Feedback sounds as namespaced keys; empty = silent. */
-    public record Sounds(Optional<Key> purchase, Optional<Key> refused, Optional<Key> click) {
-    }
 
     private static final Pattern CURRENCY_ID = Pattern.compile("[a-z0-9_]{1,32}");
     private static final Pattern ITEM_REF =
@@ -87,10 +82,7 @@ public record Settings(String serverContext, ZoneId zone, int clickCooldownMs, i
             }
         }
 
-        Sounds sounds = new Sounds(
-                sound(config, "sounds.purchase", "entity.player.levelup", warn),
-                sound(config, "sounds.refused", "entity.villager.no", warn),
-                sound(config, "sounds.click", "ui.button.click", warn));
+        SoundSet sounds = SoundSet.from(config, warn);
 
         int keepDays = clampInt(config, "logging.keep-days", 30, 1, 3650, warn);
 
@@ -130,18 +122,6 @@ public record Settings(String serverContext, ZoneId zone, int clickCooldownMs, i
             return clamped;
         }
         return (int) value;
-    }
-
-    private static Optional<Key> sound(ConfigurationSection config, String path, String def, Consumer<String> warn) {
-        String raw = config.isSet(path) ? config.getString(path, "") : def;
-        if (raw == null || raw.isBlank()) {
-            return Optional.empty();
-        }
-        Optional<Key> key = SoundKeys.parse(raw);
-        if (key.isEmpty()) {
-            warn.accept(path + " '" + raw.trim() + "' is not a valid sound key; that sound is silent.");
-        }
-        return key;
     }
 
     private static Optional<CurrencyDef> parseCurrency(String id, ConfigurationSection def, Consumer<String> warn) {

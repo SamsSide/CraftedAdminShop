@@ -5,6 +5,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.Settings;
+import net.samsside.craftedadminshop.config.SoundSet;
 import net.samsside.craftedadminshop.limit.Counts;
 import net.samsside.craftedadminshop.limit.EntryKey;
 import net.samsside.craftedadminshop.limit.LimitCache;
@@ -244,7 +245,7 @@ class CasArgsTest {
         currencies.put("gems", currency("gems", CurrencyType.CRAFTEDECONOMY));
         currencies.put("coins", currency("coins", CurrencyType.ITEM));
         Settings settings = new Settings("test", ZoneId.of("UTC"), 300, 10, 0, false,
-                new Settings.Sounds(Optional.empty(), Optional.empty(), Optional.empty()), true, true, 30,
+                SoundSet.SILENT, true, true, 30,
                 currencies);
 
         Player steve = player("Steve", STEVE_ID);

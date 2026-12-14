@@ -1,7 +1,7 @@
 package net.samsside.craftedadminshop.purchase;
 
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.samsside.craftedadminshop.config.SoundEvent;
 
 import java.util.UUID;
 
@@ -31,7 +31,8 @@ public interface PlayerPort {
     /** Sends {@code messages.yml} key {@code key} to the player, worded for their platform. */
     void tell(UUID player, String key, TagResolver... resolvers);
 
-    void sound(UUID player, Key sound);
+    /** Plays the configured sound for {@code event} to this player only (nothing when sounds are off or silent). */
+    void sound(UUID player, SoundEvent event);
 
     /** Sends {@code key} to every online player holding {@code permission}. */
     void alertStaff(String permission, String key, TagResolver... resolvers);
