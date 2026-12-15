@@ -27,6 +27,25 @@ class ShopLayoutTest {
     }
 
     @Test
+    void aCentredShopOfFiveSitsInColumnsTwoToSix() {
+        ShopLayout layout = ShopLayout.of(5, 0, false, true);
+
+        assertEquals(3, layout.rows());
+        assertEquals(List.of(11, 12, 13, 14, 15), layout.entrySlots());
+        assertEquals(Map.of(Button.CLOSE, 22), layout.bottom());
+    }
+
+    @Test
+    void aCentredShopFillsWholeRowsAndCentresTheLastOne() {
+        assertEquals(List.of(12, 14), ShopLayout.of(2, 0, false, true).entrySlots());
+        assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 21, 22, 23),
+                ShopLayout.of(10, 0, false, true).entrySlots());
+        ShopLayout full = ShopLayout.of(30, 0, false, true);
+        assertEquals(ShopLayout.contentSlots(4), full.entrySlots(), "a full page is the whole grid");
+        assertEquals(List.of(12, 14), ShopLayout.of(30, 1, false, true).entrySlots(), "page 2: two, centred");
+    }
+
+    @Test
     void shardShopFourteenEntriesGetAnEmptyRowUnder() {
         ShopLayout layout = ShopLayout.of(14, 0, false);
 

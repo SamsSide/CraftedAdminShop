@@ -17,13 +17,23 @@ import java.util.Optional;
  * @param enabled        false = loaded but cannot be opened
  * @param categories     empty = one grid; two or more = a category picker first
  * @param entries        the entries that passed validation
+ * @param centred        true ({@code layout: centred}) = a fixed set: each page's entries sit centred in their rows;
+ *                       false ({@code layout: list}, the default) = stock that comes and goes: from the top left
  */
 public record Shop(String id, String title, String iconRef, List<String> description, String currencyId,
                    String openPermission, long confirmAt, boolean enabled, List<Category> categories,
-                   List<Entry> entries) {
+                   List<Entry> entries, boolean centred) {
 
     /** Icon used when a shop or category icon is missing or invalid. */
     public static final String DEFAULT_ICON = "material:CHEST";
+
+    /** A shop with the default {@code layout: list}. */
+    public Shop(String id, String title, String iconRef, List<String> description, String currencyId,
+                String openPermission, long confirmAt, boolean enabled, List<Category> categories,
+                List<Entry> entries) {
+        this(id, title, iconRef, description, currencyId, openPermission, confirmAt, enabled, categories, entries,
+                false);
+    }
 
     public Shop {
         Objects.requireNonNull(id, "id");

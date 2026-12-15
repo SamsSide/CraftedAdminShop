@@ -61,7 +61,7 @@ final class ShopMenu {
             }
         }
         boolean back = ShopMenus.hasPicker(shop);
-        ShopLayout layout = ShopLayout.of(visible.size(), page, back);
+        ShopLayout layout = ShopLayout.of(visible.size(), page, back, shop.centred());
         int size = layout.rows() * 9;
 
         Component balance = menus.balance(player, shop);
