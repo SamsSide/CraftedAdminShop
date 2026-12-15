@@ -224,4 +224,65 @@ class ConfigMigrationTest {
 
         assertEquals("# top\nsounds:\n  # c\n  open:\n    sound: a\n  success:\n    sound: NEW\n    volume: 1\nother:\n  success:\n    sound: z\n", out);
     }
+
+    private static String bundled(String name) throws IOException {
+        return ConfigMerger.bundledText(name);
+    }
+
+    @Test
+    void untouchedV1MenusBecomeTheV2Default() throws Exception {
+        String v1 = bundled(ConfigMigration.MENUS_V1_DEFAULT);
+        Files.writeString(dir.resolve("menus.yml"), v1);
+
+        assertTrue(ConfigMigration.migrateOldFiles(dir.toFile(), LOG));
+
+        assertEquals(v1, Files.readString(dir.resolve("menus-v1.yml.bak")), "the old file is kept verbatim");
+        assertEquals(bundled("menus.yml"), Files.readString(dir.resolve("menus.yml")), "the new default, comments too");
+    }
+
+    @Test
+    void editedV1MenusKeepTheEditsAndTakeTheNewDefaultsElsewhere() throws Exception {
+        YamlConfiguration user = ConfigMerger.loadBundled(ConfigMigration.MENUS_V1_DEFAULT);
+        user.set("shop.icons.close.name", "<red>Shut");
+        user.set("shop.states.owned.lore", java.util.List.of("", "<green>Yours"));
+        Files.writeString(dir.resolve("menus.yml"), user.saveToString());
+
+        assertTrue(ConfigMigration.migrateOldFiles(dir.toFile(), LOG));
+
+        assertEquals(user.saveToString(), Files.readString(dir.resolve("menus-v1.yml.bak")), "backup written");
+        YamlConfiguration now = YamlConfiguration.loadConfiguration(dir.resolve("menus.yml").toFile());
+        assertEquals(2, now.getInt("config-version"));
+        assertEquals("<red>Shut", now.getString("shop.icons.close.name"), "an edit is kept");
+        assertTrue(Files.readString(dir.resolve("menus.yml")).contains("The entry rows stay empty."),
+                "untouched 2.0 comments take the 2.1 wording");
+        assertEquals(java.util.List.of("", "<green>Yours"), now.getStringList("shop.states.owned.lore"));
+        assertEquals(java.util.List.of("", "<gray>Price: <price>", "<limit-lines>", "", "<hint>"),
+                now.getStringList("shop.states.cant-afford.lore"), "an untouched default takes the new value");
+        assertFalse(now.isSet("shop.icons.balance"), "a dropped default goes");
+        assertFalse(now.isSet("shop.hints.category-other"));
+        assertFalse(now.isSet("shop.lines.category-selected"));
+        assertTrue(now.isSet("shop.lines.limit"), "an unchanged default that v2 keeps stays");
+    }
+
+    @Test
+    void anEditedDroppedKeyIsKept() throws Exception {
+        YamlConfiguration user = ConfigMerger.loadBundled(ConfigMigration.MENUS_V1_DEFAULT);
+        user.set("shop.icons.balance.name", "<gold>Money");
+        YamlConfiguration v1 = ConfigMerger.loadBundled(ConfigMigration.MENUS_V1_DEFAULT);
+
+        ConfigMigration.migrateMenusV1ToV2(user, v1, ConfigMerger.loadBundled("menus.yml"));
+
+        assertEquals("<gold>Money", user.getString("shop.icons.balance.name"));
+        assertFalse(user.isSet("shop.icons.balance.fallback"), "its untouched siblings go");
+    }
+
+    @Test
+    void v2MenusAreLeftAlone() throws Exception {
+        String v2 = bundled("menus.yml");
+        Files.writeString(dir.resolve("menus.yml"), v2);
+
+        assertFalse(ConfigMigration.migrateOldFiles(dir.toFile(), LOG));
+        assertEquals(v2, Files.readString(dir.resolve("menus.yml")));
+        assertFalse(Files.exists(dir.resolve("menus-v1.yml.bak")));
+    }
 }

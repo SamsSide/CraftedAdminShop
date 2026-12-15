@@ -4,6 +4,7 @@ import net.samsside.craftedadminshop.command.ShopOpener;
 import net.samsside.craftedadminshop.config.CurrencyDef;
 import net.samsside.craftedadminshop.config.CurrencyType;
 import net.samsside.craftedadminshop.config.MenuConfig;
+import net.samsside.craftedadminshop.config.MenuConfig.IconSpec;
 import net.samsside.craftedadminshop.config.MenuConfig.MenuSpec;
 import net.samsside.craftedadminshop.config.Messages;
 import net.samsside.craftedadminshop.config.Settings;
@@ -16,11 +17,17 @@ import net.samsside.craftedadminshop.limit.LimitCache;
 import net.samsside.craftedadminshop.money.MoneyGateway;
 import net.samsside.craftedadminshop.purchase.InventoryPort;
 import net.samsside.craftedadminshop.purchase.PurchaseService;
+import net.samsside.craftedadminshop.integration.PlaceholderText;
+import net.samsside.craftedadminshop.shop.Category;
 import net.samsside.craftedadminshop.shop.Entry;
 import net.samsside.craftedadminshop.shop.Shop;
 import net.samsside.craftedadminshop.shop.ShopCatalog;
+import net.samsside.craftedadminshop.util.TextUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 
@@ -39,7 +46,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * The entry point for the shop, confirm and preview menus (spec §7): {@link #open} shows a shop to a player,
+ * The entry point for the picker, shop, confirm and preview menus (spec §7, 2.1 §2): {@link #open} shows a shop to a
+ * player (a shop with two or more categories opens on its category picker),
  * {@link #redrawAll} redraws every open menu after a catalog reload, {@link #closeAll} closes them on disable.
  * Register {@link #listener()} once. Main thread only.
  */
@@ -81,6 +89,7 @@ public final class ShopMenus implements ShopOpener {
     private final IconFactory icons;
     private final EntryRenderer entries;
     private final ShopMenu shop;
+    private final PickerMenu picker;
     private final ConfirmMenu confirm;
     private final PreviewMenu preview;
     private final MenuListener listener;
@@ -92,6 +101,7 @@ public final class ShopMenus implements ShopOpener {
         this.icons = new IconFactory(deps.itemsAdder(), logger);
         this.entries = new EntryRenderer(this);
         this.shop = new ShopMenu(this);
+        this.picker = new PickerMenu(this);
         this.confirm = new ConfirmMenu(this);
         this.preview = new PreviewMenu(this);
         this.listener = new MenuListener(this);
@@ -103,17 +113,20 @@ public final class ShopMenus implements ShopOpener {
     }
 
     /**
-     * Shows the shop to the player, on {@code category} (or the first category), page 1, with the OPEN sound.
-     * {@code /cas open} has checked the shop and the permissions. Main thread, never from inside a click handler.
+     * Shows the shop to the player with the OPEN sound: on {@code category} page 1 when given, else the category
+     * picker (two or more categories), the only category, or the shop's one grid. {@code /cas open} has checked the
+     * shop and the permissions. Main thread, never from inside a click handler.
      */
     @Override
     public void open(Player player, Shop target, Optional<String> category) {
-        String categoryId = target.categories().isEmpty() ? ""
-                : category.filter(id -> target.category(id).isPresent())
-                .orElse(target.categories().get(0).id());
-        ShopMenuHolder holder = shop.show(player, target, categoryId, 0, null);
+        BaseMenuHolder holder = showShop(player, target, category.orElse(""), 0, null);
         d.sounds().play(player, SoundEvent.OPEN);
         refreshBalanceThenRedraw(player, holder, target);
+    }
+
+    /** True when the shop opens on a category picker: it has two or more categories. */
+    static boolean hasPicker(Shop shop) {
+        return ShopRoute.hasPicker(shop);
     }
 
     /**
@@ -126,12 +139,12 @@ public final class ShopMenus implements ShopOpener {
     }
 
     /**
-     * Redraws every open shop menu in place whatever its generation (ItemsAdder reloaded: icons and currency glyphs
-     * may resolve differently now). Confirm and preview screens are left alone: their price and entry didn't change,
-     * and the shop redraws when they go back to it. Main thread.
+     * Redraws every open shop menu and picker in place whatever its generation (ItemsAdder reloaded: icons and
+     * currency glyphs may resolve differently now). Confirm and preview screens are left alone: their price and entry
+     * didn't change, and the shop redraws when they go back to it. Main thread.
      */
     public void refreshAll() {
-        redraw(holder -> holder instanceof ShopMenuHolder);
+        redraw(holder -> holder instanceof ShopMenuHolder || holder instanceof PickerMenuHolder);
     }
 
     private void redraw(java.util.function.Predicate<BaseMenuHolder> which) {
@@ -142,6 +155,7 @@ public final class ShopMenus implements ShopOpener {
             }
             try {
                 switch (holder) {
+                    case PickerMenuHolder p -> showShop(player, p.shopId(), "", 0, p);
                     case ShopMenuHolder s -> showShop(player, s.shopId(), s.categoryId(), s.page(), s);
                     case ConfirmMenuHolder c -> showShop(player, c.shopId(), c.categoryId(), c.page(), null);
                     case PreviewMenuHolder p -> showShop(player, p.shopId(), p.categoryId(), p.page(), null);
@@ -199,11 +213,13 @@ public final class ShopMenus implements ShopOpener {
 
     /**
      * Shows the shop {@code shopId} at the category and page, redrawing {@code reuse} in place when it is still the
-     * player's open menu and the size and title still fit; closes the player's menu when the shop is gone.
+     * player's open menu and the size and title still fit; closes the player's menu when the shop is gone. In a shop
+     * with a category picker, a blank or unknown category shows the picker.
      *
-     * @return the holder now shown, or null when the shop is gone
+     * @return the holder now shown (a {@link PickerMenuHolder} or a {@link ShopMenuHolder}), or null when the shop
+     *         is gone
      */
-    ShopMenuHolder showShop(Player player, String shopId, String categoryId, int page, ShopMenuHolder reuse) {
+    BaseMenuHolder showShop(Player player, String shopId, String categoryId, int page, BaseMenuHolder reuse) {
         Optional<Shop> target = d.catalog().shop(shopId);
         if (target.isEmpty()) {
             if (openHolder(player) != null) {
@@ -211,10 +227,59 @@ public final class ShopMenus implements ShopOpener {
             }
             return null;
         }
-        Shop s = target.get();
-        String category = s.categories().isEmpty() ? ""
-                : s.category(categoryId).isPresent() ? categoryId : s.categories().get(0).id();
-        return shop.show(player, s, category, page, reuse);
+        return showShop(player, target.get(), categoryId, page, reuse);
+    }
+
+    private BaseMenuHolder showShop(Player player, Shop s, String categoryId, int page, BaseMenuHolder reuse) {
+        Optional<String> category = ShopRoute.of(s, categoryId);
+        if (category.isEmpty()) {
+            return picker.show(player, s, reuse instanceof PickerMenuHolder p ? p : null);
+        }
+        return shop.show(player, s, category.get(), page, reuse instanceof ShopMenuHolder h ? h : null);
+    }
+
+    /** The viewer's balance of the shop's currency, coloured with its icon; empty when the currency is gone. */
+    Component balance(Player player, Shop target) {
+        return d.settings().get().currency(target.currencyId())
+                .map(c -> TextUtil.render(d.currencies().format(player, c, d.currencies().balanceNow(player, c))))
+                .orElse(Component.empty());
+    }
+
+    /**
+     * The shop info button: the shop's own icon (or {@code look}'s), {@code look}'s name and lore filled with
+     * {@code tags}; a lore line that is exactly {@code <description>} becomes the shop's description lines.
+     */
+    ItemStack shopInfo(Player player, Shop target, IconSpec look, String where, TagResolver tags) {
+        ItemStack stack = target.iconRef() == null || target.iconRef().isBlank()
+                ? icons.fromSpec(look, "menus.yml " + where)
+                : icons.fromRef(target.iconRef(), null, 1, look.fallback(), "Shop " + target.id() + " icon");
+        List<Component> lore = new ArrayList<>();
+        for (String line : look.lore()) {
+            if (line.trim().equals("<description>")) {
+                for (String description : target.description()) {
+                    lore.add(TextUtil.render(PlaceholderText.apply(player, description)));
+                }
+            } else {
+                lore.add(TextUtil.render(line, tags));
+            }
+        }
+        return IconFactory.dress(stack, TextUtil.render(look.name(), tags), lore);
+    }
+
+    /**
+     * A category's button or info icon: the category's own icon (or {@code look}'s), {@code look}'s name and lore
+     * filled with {@code tags} (which hold {@code <category-name>}), {@code <hint>} lines filled with {@code hint}.
+     */
+    ItemStack categoryIcon(Player player, Category category, IconSpec look, String where, TagResolver tags,
+                           String hint) {
+        ItemStack stack = category.iconRef() == null || category.iconRef().isBlank()
+                ? icons.fromSpec(look, "menus.yml " + where)
+                : icons.fromRef(category.iconRef(), null, 1, look.fallback(), "Category " + category.id() + " icon");
+        List<Component> lore = new ArrayList<>();
+        for (String line : HintLines.expand(look.lore(), hint)) {
+            lore.add(TextUtil.render(line, tags));
+        }
+        return IconFactory.dress(stack, TextUtil.render(look.name(), tags), lore);
     }
 
     /** This plugin's menu on the player's screen (and theirs), or null. */
@@ -247,15 +312,20 @@ public final class ShopMenus implements ShopOpener {
      * For a {@code craftedeconomy} or {@code virtual} shop currency: reloads the cached balance and, when it arrives,
      * redraws the menu in place if it is still open (no sound). Item currencies are counted at render time.
      */
-    void refreshBalanceThenRedraw(Player player, ShopMenuHolder holder, Shop target) {
+    void refreshBalanceThenRedraw(Player player, BaseMenuHolder holder, Shop target) {
         if (holder == null) {
             return;
         }
+        // only to choose the currencies to load: the redraw reads the page when the load is back (Next may have
+        // moved the same holder on meanwhile, and redrawing the old page would remap the buy slots under the player)
+        String loadCategory = holder instanceof ShopMenuHolder s ? s.categoryId() : "";
         Optional<CurrencyDef> currency = d.settings().get().currency(target.currencyId());
         Set<CurrencyDef> wanted = new LinkedHashSet<>();
         currency.ifPresent(wanted::add);
-        for (Entry entry : target.entriesIn(holder.categoryId())) {
-            d.settings().get().currency(entry.currencyId()).ifPresent(wanted::add);
+        if (holder instanceof ShopMenuHolder) {
+            for (Entry entry : target.entriesIn(loadCategory)) {
+                d.settings().get().currency(entry.currencyId()).ifPresent(wanted::add);
+            }
         }
         List<CompletableFuture<?>> loads = new ArrayList<>();
         for (CurrencyDef def : wanted) {
@@ -269,7 +339,9 @@ public final class ShopMenus implements ShopOpener {
         CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0]))
                 .whenComplete((ignored, error) -> runSync(() -> {
                     if (player.isOnline() && openHolder(player) == holder) {
-                        showShop(player, holder.shopId(), holder.categoryId(), holder.page(), holder);
+                        String categoryId = holder instanceof ShopMenuHolder s ? s.categoryId() : "";
+                        int page = holder instanceof ShopMenuHolder s ? s.page() : 0;
+                        showShop(player, target.id(), categoryId, page, holder);
                     }
                 }));
     }

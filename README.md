@@ -8,14 +8,14 @@ records it, all in one locked step. If handing over the goods fails, the player 
 own once (a permission-based title, a cosmetic) are checked for ownership, so nobody can buy them twice.
 
 - **Author:** SamsSide
-- **Version:** 2.0.0
+- **Version:** 2.1.0
 - **Licence:** MIT
 
 ## What it does
 
 - **Shops are files.** One file per shop in `plugins/CraftedAdminShop/shops/`. Any number of shops, each with its own
   currency, categories, items and prices. Edit a file, run `/cas reload`, done.
-- **Its own menus.** Chest menus with a category row, paging, an "Are you sure?" screen and a preview screen. No
+- **Its own menus.** Chest menus with a category picker, paging, an "Are you sure?" screen and a preview screen. No
   DeluxeMenus or other menu plugin is needed. Bedrock players (through Floodgate) get "Tap" wording instead of "Click".
 - **Three kinds of currency.** A CraftedEconomy balance, an item taken from the inventory (an ItemsAdder item or a
   plain vanilla item), or a virtual balance this plugin keeps itself.
@@ -54,7 +54,7 @@ Vault is no longer used. DeluxeMenus is no longer needed.
 
 ## Installation
 
-1. Download `CraftedAdminShop-2.0.0.jar` from the
+1. Download `CraftedAdminShop-2.1.0.jar` from the
    [Releases](https://github.com/SamsSide/CraftedAdminShop/releases) page.
 2. Put it in your server's `plugins/` folder, alongside whichever soft dependencies you use.
 3. Start the server. The plugin creates `config.yml`, `messages.yml`, `menus.yml` and a `shops/` folder with
@@ -66,6 +66,19 @@ Vault is no longer used. DeluxeMenus is no longer needed.
 
 The example shop is only written when the `shops/` folder does not exist yet, so deleting `example.yml` later keeps it
 deleted.
+
+## Upgrading from 2.0
+
+- **`menus.yml` is upgraded on first start** (version 1 to 2). The old file is copied to `menus-v1.yml.bak`. If you
+  never edited it, it is replaced by the new default. Otherwise every value you left at the 2.0.0 default takes the
+  new default (or goes, when 2.1 no longer has it: the bottom-row balance button, the category tab icon, the
+  "Selected" line and the `category-other` hint), and every value you changed is kept. New sections (`picker`,
+  `shop.icons.back`, `shop.icons.category-info`, `shop.category-title`) are added by the usual merge.
+- **Shops with two or more categories open on a category picker** instead of a tab row; each category has its own
+  paged menu with a back button. `cas open <shop> <player> <category>` still opens a category straight away.
+- **Entry lore shows `Price: <price>`.** The "You need ... more" line is gone (the chat message on a click still says
+  what is missing).
+- **The entry rows have no filler**, and a shop that fits on one page always has room for one more item.
 
 ## Upgrading from 1.x
 
@@ -307,7 +320,7 @@ confirm-at: 0
 
 enabled: true
 
-# Optional. No categories = one grid of entries and no category row.
+# Optional. No categories = one grid of entries. Two or more = a category picker first.
 categories:
   seeds:
     name: "<green>Seeds"
@@ -378,12 +391,12 @@ entries:
 |---|---|
 | `config-version` | Shop file schema version. Leave it at `1`. |
 | `title` | The menu title. |
-| `icon`, `description` | The info button's icon and description lines (shown when the shop has no categories). |
+| `icon`, `description` | The info button's icon and description lines (the shop's one grid, or its category picker). |
 | `currency` | Default currency for entries. A shop whose default currency is unknown or disabled is skipped. |
 | `open-permission` | Permission needed to open the shop. Checked only when a player runs `/cas open`; console ignores it. |
 | `confirm-at` | Price at or over which a purchase asks "Are you sure?". `0` means use `confirm.default-threshold` from `config.yml`. |
 | `enabled` | `false` closes the shop. |
-| `categories.<id>` | `name`, `icon` and `order` for a category button. With two or more categories the menu shows a category row. |
+| `categories.<id>` | `name`, `icon` and `order` for a category button. With two or more categories the shop opens on a category picker; each category gets its own paged menu. |
 | `entries.<id>` | The items for sale, below. |
 
 ### Entry keys
@@ -488,29 +501,38 @@ the file. Prices, balances and shortfalls arrive already coloured, with the curr
 
 Layout:
 
-- A shop menu is `2 + content rows` tall (content rows are at most 4; longer categories page in groups of 28).
-- **Top row:** with two or more categories, the category buttons, centred (the selected one says "Selected").
-  Otherwise slot 4 is the shop info button with the description and the player's balance.
+- **Category picker** (a shop with two or more categories): the shop info button in the top row, the category
+  buttons **centred** in columns 1 to 7 (seven categories sit in slots 10 to 16), close in the middle of the bottom
+  row. A click on a category opens its items.
+- **Item menu** (a shop without categories, or one category): `2 + content rows` tall. Content rows are
+  `(entries + 1) / 7` rounded up, at most 4, so a menu that fits on one page always has a free slot; longer categories
+  page in groups of 28, every page the same height.
+- **Top row:** the info button: the shop's (description and balance), or on a category's page the category's (page
+  and balance).
 - **Content rows:** entries fill columns 1 to 7 **from the top-left**, row by row. A short last row stays left-aligned.
-  Columns 0 and 8 and any empty slot are filler.
-- **Button rows are centred:** the category row, the bottom row (previous page, balance, close, next page; only those
-  that apply), and the buttons on the confirm and preview screens. Odd counts sit on the middle column; even counts
-  sit symmetrically with the middle column empty.
+  The content rows have **no filler**: the free slots stay empty, so it's clear more items can go there. Only the top
+  and bottom rows are filled with `filler`.
+- **Button rows are centred:** the bottom row (previous page, back to the categories, close, next page; only those
+  that apply), the picker's close, and the buttons on the confirm and preview screens. Odd counts sit on the middle
+  column; even counts sit symmetrically with the middle column empty.
 - Every menu action works with a left click or tap. Right-click is a Java shortcut to the preview.
 
 Sections:
 
 | Section | Holds |
 |---|---|
-| `shop.title`, `shop.slots` | The title template (`<shop-title>`) and the info slot |
-| `shop.icons` | `filler`, `prev`, `next`, `close`, `balance`, `info`, `category` |
-| `shop.lines` | The limit line, stock line and "Selected" line |
-| `shop.hints` | Hint lines with a `java` and a `bedrock` wording (`buy`, `owned`, `preview`, `category-other`). An empty line means no hint. |
+| `picker.title`, `picker.slots` | The picker's title (`<shop-title>`) and info slot |
+| `picker.icons` | `filler`, `info`, `category` (`<category-name>`, `<count>`, `<hint>`), `close` |
+| `picker.hints` | The category button's `java` / `bedrock` hint |
+| `shop.title`, `shop.category-title`, `shop.slots` | The title of a shop without categories (`<shop-title>`), of a category's page (`<category-name>`, `<category-text>` = the name without colours, `<page>`, `<pages>`), and the info slot |
+| `shop.icons` | `filler`, `prev`, `next`, `back`, `close`, `info`, `category-info` |
+| `shop.lines` | The limit line and stock line |
+| `shop.hints` | Hint lines with a `java` and a `bedrock` wording (`buy`, `owned`, `preview`). An empty line means no hint. |
 | `shop.states` | The lore block added after an entry's own lore for each state: `available`, `owned`, `cant-afford`, `limit`, `sold-out`, `locked`, `unavailable` |
 | `confirm` | Title, rows, slots and the `filler`, `confirm`, `preview`, `cancel` icons, plus the confirm hint |
 | `preview` | Title, rows, slot and the `filler`, `back`, `try-on` icons |
 
-Entry state blocks can use `<price>`, `<shortfall>`, `<reset>`, `<period>`, `<hint>`, `<limit-lines>` (one line per
+Entry state blocks can use `<price>`, `<balance>`, `<shortfall>`, `<reset>`, `<period>`, `<hint>`, `<limit-lines>` (one line per
 limit) and `<stock-line>`. Lines left empty by a missing limit or stock are dropped. Bedrock players see "Tap" wording
 from the `bedrock` hints.
 

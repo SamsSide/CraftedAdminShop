@@ -1,6 +1,7 @@
 package net.samsside.craftedadminshop.menu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -12,77 +13,98 @@ import org.junit.jupiter.api.Test;
 class ShopLayoutTest {
 
     @Test
-    void fiveEntriesFillFromLeft() {
-        ShopLayout layout = ShopLayout.of(5, 0, 0, 4);
+    void voteShopFiveEntriesInThreeRowsWithRoomForMore() {
+        ShopLayout layout = ShopLayout.of(5, 0, false);
 
         assertEquals(3, layout.rows());
         assertEquals(List.of(10, 11, 12, 13, 14), layout.entrySlots());
-        assertEquals(4, layout.infoSlot());
-        assertTrue(layout.categorySlots().isEmpty());
+        assertEquals(Map.of(Button.CLOSE, 22), layout.bottom());
+        for (int slot = 9; slot <= 17; slot++) {
+            assertFalse(ShopLayout.frame(slot, layout.rows()), "no filler in the entry row: slot " + slot);
+        }
+        assertTrue(ShopLayout.frame(0, 3));
+        assertTrue(ShopLayout.frame(26, 3));
+    }
+
+    @Test
+    void shardShopFourteenEntriesGetAnEmptyRowUnder() {
+        ShopLayout layout = ShopLayout.of(14, 0, false);
+
+        assertEquals(5, layout.rows());
+        assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25), layout.entrySlots());
+        assertEquals(Map.of(Button.CLOSE, 40), layout.bottom());
+        for (int slot = 27; slot <= 35; slot++) {
+            assertFalse(ShopLayout.frame(slot, layout.rows()), "row 3 stays empty: slot " + slot);
+        }
+    }
+
+    @Test
+    void aFullRowAlwaysGetsOneMore() {
+        assertEquals(1, ShopLayout.contentRows(0));
+        assertEquals(1, ShopLayout.contentRows(6));
+        assertEquals(2, ShopLayout.contentRows(7));
+        assertEquals(2, ShopLayout.contentRows(13));
+        assertEquals(3, ShopLayout.contentRows(14));
+        assertEquals(4, ShopLayout.contentRows(27));
+        assertEquals(4, ShopLayout.contentRows(28), "capped at 4: a page holds 28");
+        assertEquals(4, ShopLayout.contentRows(121));
     }
 
     @Test
     void nineEntriesWrapLeftAligned() {
-        ShopLayout layout = ShopLayout.of(9, 0, 0, 4);
+        ShopLayout layout = ShopLayout.of(9, 0, false);
 
         assertEquals(4, layout.rows());
         assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 19, 20), layout.entrySlots());
     }
 
     @Test
-    void thirtyEntriesPage() {
-        ShopLayout first = ShopLayout.of(30, 0, 0, 4);
+    void lightingCategoryOnePageWithBackAndClose() {
+        ShopLayout layout = ShopLayout.of(24, 0, true);
+
+        assertEquals(6, layout.rows());
+        assertEquals(1, layout.pages());
+        assertEquals(24, layout.entrySlots().size());
+        assertEquals(List.of(37, 38, 39), layout.entrySlots().subList(21, 24), "short last row left-aligned");
+        assertEquals(Map.of(Button.BACK, 48, Button.CLOSE, 50), layout.bottom());
+    }
+
+    @Test
+    void plushiesPageOverFivePagesWithArrowsBackAndClose() {
         List<Integer> grid = new ArrayList<>();
         for (int row = 1; row <= 4; row++) {
             for (int col = 1; col <= 7; col++) {
                 grid.add(row * 9 + col);
             }
         }
+        ShopLayout first = ShopLayout.of(121, 0, true);
         assertEquals(6, first.rows());
-        assertEquals(2, first.pages());
-        assertEquals(0, first.firstIndex());
+        assertEquals(5, first.pages());
         assertEquals(grid, first.entrySlots());
+        assertEquals(Map.of(Button.PREV, 47, Button.BACK, 48, Button.CLOSE, 50, Button.NEXT, 51), first.bottom());
 
-        ShopLayout second = ShopLayout.of(30, 1, 0, 4);
-        assertEquals(6, second.rows(), "every page of a category has the same height");
-        assertEquals(28, second.firstIndex());
-        assertEquals(List.of(10, 11), second.entrySlots());
+        ShopLayout last = ShopLayout.of(121, 4, true);
+        assertEquals(6, last.rows(), "every page of a category has the same height");
+        assertEquals(112, last.firstIndex());
+        assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 19, 20), last.entrySlots());
 
-        ShopLayout clamped = ShopLayout.of(30, 9, 0, 4);
-        assertEquals(1, clamped.page());
+        assertEquals(4, ShopLayout.of(121, 99, true).page(), "clamped");
     }
 
     @Test
-    void categoryRowCentred() {
-        ShopLayout seven = ShopLayout.of(3, 0, 7, 4);
-        assertEquals(List.of(1, 2, 3, 4, 5, 6, 7), seven.categorySlots());
-        assertEquals(-1, seven.infoSlot(), "the info button moves to the bottom row");
-
-        assertEquals(List.of(3, 5), ShopLayout.of(3, 0, 2, 4).categorySlots());
-        assertTrue(ShopLayout.of(3, 0, 1, 4).categorySlots().isEmpty(), "one category is no tab row");
-        assertEquals(9, ShopLayout.of(3, 0, 12, 4).categorySlots().size());
-    }
-
-    @Test
-    void bottomRowCentred() {
-        // one page, no categories: close alone in the middle of row 2
-        assertEquals(Map.of(Button.CLOSE, 22), ShopLayout.of(5, 0, 0, 4).bottom());
-        // one page with categories: balance and close, centre column empty
-        assertEquals(Map.of(Button.INFO, 21, Button.CLOSE, 23), ShopLayout.of(5, 0, 3, 4).bottom());
-        // two pages, no categories: prev, close, next
-        assertEquals(Map.of(Button.PREV, 48, Button.CLOSE, 49, Button.NEXT, 50), ShopLayout.of(30, 0, 0, 4).bottom());
-        // two pages with categories: four buttons, centre column empty
-        assertEquals(Map.of(Button.PREV, 47, Button.INFO, 48, Button.CLOSE, 50, Button.NEXT, 51),
-                ShopLayout.of(30, 1, 4, 4).bottom());
+    void pagedShopWithoutCategoriesHasNoBack() {
+        assertEquals(Map.of(Button.PREV, 48, Button.CLOSE, 49, Button.NEXT, 50),
+                ShopLayout.of(30, 0, false).bottom());
     }
 
     @Test
     void emptyCategoryStillHasOneContentRow() {
-        ShopLayout layout = ShopLayout.of(0, 0, 3, 4);
+        ShopLayout layout = ShopLayout.of(0, 0, true);
 
         assertEquals(3, layout.rows());
         assertEquals(1, layout.pages());
         assertTrue(layout.entrySlots().isEmpty());
+        assertEquals(Map.of(Button.BACK, 21, Button.CLOSE, 23), layout.bottom());
     }
 
     @Test

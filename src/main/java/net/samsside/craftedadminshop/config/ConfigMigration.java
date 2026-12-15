@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -25,32 +28,81 @@ import java.util.logging.Logger;
  * {@code sounds.purchase} to {@code sounds.success.sound}, {@code sounds.refused} to {@code sounds.error.sound},
  * {@code sounds.click} to {@code sounds.click.sound} (values kept; {@code ""} keeps that event silent). The old file
  * is copied to {@code config-v2.yml.bak}; everything else in it, comments included, is untouched.
+ *
+ * <p><b>menus.yml v1 to v2</b> (2.1.0, spec 2.1 §2.5): the old file is copied to {@code menus-v1.yml.bak}. A file
+ * whose every value is still the 2.0.0 default ({@code defaults/menus-v1.yml} in the jar) is replaced by the bundled
+ * v2 file, comments included. Otherwise each value still equal to its 2.0.0 default takes the v2 default, or is
+ * removed when v2 no longer has the key; every value the admin changed is kept. The merge then adds the new keys.
  */
 public final class ConfigMigration {
 
     private static final String CONFIG = "config.yml";
     private static final String MESSAGES = "messages.yml";
+    private static final String MENUS = "menus.yml";
+    /** The 2.0.0 menus.yml, bundled only to tell untouched defaults from the admin's edits. */
+    static final String MENUS_V1_DEFAULT = "defaults/menus-v1.yml";
 
     private ConfigMigration() {
     }
 
+    /** One upgrade step. */
+    private interface Step {
+        boolean run(File dataFolder, Logger log) throws IOException, InvalidConfigurationException;
+    }
+
     /**
-     * Upgrades any old file in {@code dataFolder}: v1 files first, then a v2 {@code config.yml}.
+     * Upgrades any old file in {@code dataFolder}: v1 files first, then a v2 {@code config.yml}, then a v1
+     * {@code menus.yml}. Each step runs on its own, so one file that can't be upgraded never stops the others. A
+     * file whose step failed is left as it was; {@link #pending} then still reports it and the loader refuses to
+     * merge over it.
      *
      * @return true when at least one file was migrated
      */
     public static boolean migrateOldFiles(File dataFolder, Logger log) {
         boolean migrated = false;
-        try {
-            migrated |= migrateConfig(dataFolder, log);
-            migrated |= migrateMessages(dataFolder, log);
-            migrated |= migrateConfigV2(dataFolder, log);
-        } catch (IOException | InvalidConfigurationException failure) {
-            // The files are left as they were (a rename happens last); the loader reports the parse error.
-            log.log(Level.SEVERE, "Could not upgrade the old configuration files in " + dataFolder
-                    + "; leaving them untouched.", failure);
+        for (Step step : new Step[] {ConfigMigration::migrateConfig, ConfigMigration::migrateMessages,
+                ConfigMigration::migrateConfigV2, ConfigMigration::migrateMenusV1}) {
+            try {
+                migrated |= step.run(dataFolder, log);
+            } catch (IOException | InvalidConfigurationException failure) {
+                // The file is left as it was (a rename or save happens last); the loader reports a parse error.
+                log.log(Level.SEVERE, "Could not upgrade an old configuration file in " + dataFolder
+                        + "; leaving it untouched.", failure);
+            }
         }
         return migrated;
+    }
+
+    /**
+     * The plugin's own files still at an old version after {@link #migrateOldFiles} (an upgrade step failed), for the
+     * loader: merging over one would stamp the new version on it and its upgrade would never run. A file that does
+     * not parse is not listed (the loader reports it as broken).
+     */
+    public static List<String> pending(File dataFolder) {
+        List<String> out = new ArrayList<>();
+        if (versionIs(new File(dataFolder, CONFIG), 1) || versionIs(new File(dataFolder, CONFIG), 2)) {
+            out.add(CONFIG);
+        }
+        if (versionIs(new File(dataFolder, MESSAGES), 1)) {
+            out.add(MESSAGES);
+        }
+        if (versionIs(new File(dataFolder, MENUS), 1)) {
+            out.add(MENUS);
+        }
+        return out;
+    }
+
+    private static boolean versionIs(File file, int version) {
+        if (!file.isFile()) {
+            return false;
+        }
+        try {
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.load(file);
+            return yaml.getInt("config-version", 0) == version;
+        } catch (IOException | InvalidConfigurationException unreadable) {
+            return false;
+        }
     }
 
     private static boolean migrateConfig(File dataFolder, Logger log)
@@ -132,6 +184,100 @@ public final class ConfigMigration {
         carry(user, log, "sounds.refused", refused, "sounds.error.sound");
         carry(user, log, "sounds.click", click, "sounds.click.sound");
         user.set("config-version", 3);
+    }
+
+    private static boolean migrateMenusV1(File dataFolder, Logger log)
+            throws IOException, InvalidConfigurationException {
+        File file = new File(dataFolder, MENUS);
+        YamlConfiguration user = readIfV1(file);
+        if (user == null) {
+            return false;
+        }
+        YamlConfiguration v1 = ConfigMerger.loadBundled(MENUS_V1_DEFAULT);
+        YamlConfiguration v2 = ConfigMerger.loadBundled(MENUS);
+        File backup = uniqueBackup(dataFolder, "menus-v1.yml.bak");
+        Files.copy(file.toPath(), backup.toPath());
+        if (untouched(user, v1)) {
+            ConfigMerger.writeBundled(MENUS, file);
+            log.info("Upgraded menus.yml from v1 to v2 (category picker, no filler in the item rows, \"Price:\" "
+                    + "lines): it held only the 2.0.0 defaults, so it is now the new default. The old file is "
+                    + backup.getName() + ".");
+            return true;
+        }
+        int updated = migrateMenusV1ToV2(user, v1, v2);
+        List<String> unused = new ArrayList<>();
+        for (String key : v1.getKeys(true)) {
+            if (!v1.isConfigurationSection(key) && !v2.isSet(key) && user.isSet(key)) {
+                unused.add(key);
+            }
+        }
+        user.save(file);
+        if (!unused.isEmpty()) {
+            log.warning("menus.yml: your edited " + String.join(", ", unused) + " are no longer used in 2.1 (the "
+                    + "category tabs and the balance button are gone). The picker's look is in picker: now.");
+        }
+        log.info("Upgraded menus.yml from v1 to v2: " + updated + " untouched 2.0.0 default(s) took the new value; "
+                + "your own edits were kept. The old file is " + backup.getName() + ".");
+        return true;
+    }
+
+    /**
+     * The menus.yml v1 to v2 step, pure: every leaf of {@code user} that still equals the 2.0.0 default takes the v2
+     * default, or is removed when v2 no longer has it. Edited values are kept. Sets {@code config-version: 2}.
+     *
+     * @return how many values were updated or removed
+     */
+    static int migrateMenusV1ToV2(YamlConfiguration user, YamlConfiguration v1, YamlConfiguration v2) {
+        int changed = 0;
+        for (String key : v1.getKeys(true)) {
+            if (key.equals("config-version") || v1.isConfigurationSection(key) || !user.isSet(key)
+                    || user.isConfigurationSection(key) || !Objects.equals(user.get(key), v1.get(key))) {
+                continue;
+            }
+            if (!v2.isSet(key)) {
+                user.set(key, null);
+                changed++;
+            } else if (!v2.isConfigurationSection(key) && !Objects.equals(v2.get(key), v1.get(key))) {
+                user.set(key, v2.get(key));
+                changed++;
+            }
+        }
+        // the 2.0 comments describe the old layout: a key v2 still has whose comments are still 2.0's takes v2's
+        for (String key : v2.getKeys(true)) {
+            if (user.isSet(key) && user.getComments(key).equals(v1.getComments(key))) {
+                user.setComments(key, v2.getComments(key));
+            }
+            if (user.isSet(key) && user.getInlineComments(key).equals(v1.getInlineComments(key))) {
+                user.setInlineComments(key, v2.getInlineComments(key));
+            }
+        }
+        // a v1 section v2 dropped (shop.icons.balance) that is now empty goes too
+        for (String key : v1.getKeys(true)) {
+            if (v1.isConfigurationSection(key) && !v2.isSet(key) && user.isConfigurationSection(key)
+                    && user.getConfigurationSection(key).getKeys(false).isEmpty()) {
+                user.set(key, null);
+            }
+        }
+        user.set("config-version", 2);
+        return changed;
+    }
+
+    /** True when every value of {@code user} equals the 2.0.0 default and it has no key of its own. */
+    static boolean untouched(YamlConfiguration user, YamlConfiguration v1) {
+        for (String key : user.getKeys(true)) {
+            if (user.isConfigurationSection(key) != v1.isConfigurationSection(key)) {
+                return false;
+            }
+            if (!user.isConfigurationSection(key) && !Objects.equals(user.get(key), v1.get(key))) {
+                return false;
+            }
+        }
+        for (String key : v1.getKeys(true)) {
+            if (!user.isSet(key)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The old value of a single sound key, or null when it was never set (the default then applies). */

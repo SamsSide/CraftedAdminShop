@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuConfigTest {
@@ -31,7 +32,21 @@ class MenuConfigTest {
         assertEquals("itemsadder:craftedui:btn_prev", shop.icon("prev").icon());
         assertEquals(Material.ARROW, shop.icon("next").fallback());
         assertEquals(Material.BARRIER, shop.icon("close").fallback());
-        assertEquals(Material.BOOK, shop.icon("balance").fallback());
+        assertEquals(Material.ARROW, shop.icon("back").fallback());
+        assertEquals("<dark_gray><category-text>", shop.categoryTitle());
+        for (String state : shop.states().keySet()) {
+            for (String line : shop.states().get(state).lore()) {
+                assertFalse(line.contains("You need"), state + " must not say what the player lacks: " + line);
+            }
+        }
+        assertTrue(shop.states().get("available").lore().contains("<gray>Price: <price>"));
+        assertTrue(shop.states().get("cant-afford").lore().contains("<gray>Price: <price>"));
+
+        MenuConfig.MenuSpec picker = m.picker();
+        assertEquals(4, picker.slot("info"));
+        assertEquals(Material.BARRIER, picker.icon("close").fallback());
+        assertEquals("<gray>Tap to open", picker.hints().get("category").bedrock());
+        assertEquals("", picker.categoryTitle());
         assertEquals(4, shop.slot("info"));
         assertEquals(0, shop.rows(), "the shop sizes itself");
 

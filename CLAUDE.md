@@ -15,3 +15,6 @@ Paper plugin by SamsSide. Work under the `mc-dev` skill family: its standing rul
 - 2.0 is config-file shops (no editor, no player command); Crafted Survival's shop files live in
   `~/dev/CraftedSurvival/main/rollouts/2026-12-14-craftedadminshop-2.0/`, never in this public repo.
 - CraftedEconomy 1.3.0 is not on a public repository: run `scripts/setup-deps.sh` once to install it into `~/.m2`.
+- 2.1 menus: a shop with 2+ categories opens on a centred category picker (`PickerMenu`); item menus have filler only
+  in the top and bottom rows and always a free slot (`ShopLayout.contentRows`). `menus.yml` v1→v2 is migrated against
+  the bundled 2.0.0 copy `defaults/menus-v1.yml`; keep that file when changing menus.yml again (add a v2 copy for v3).

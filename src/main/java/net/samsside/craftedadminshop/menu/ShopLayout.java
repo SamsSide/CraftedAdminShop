@@ -8,46 +8,42 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Where everything goes in a shop menu (spec §7.1), as pure numbers so it can be tested without a server.
+ * Where everything goes in a shop's item menu (spec 2.1 §2.3), as pure numbers so it can be tested without a server.
  * <ul>
- *   <li>rows = 2 + content rows; content rows = ceil(visible entries / 7), at least 1 and at most 4, so a long
- *       category is shown in pages of 28 and every page of it has the same height;</li>
+ *   <li>rows = 2 + content rows; content rows = ceil((visible entries + 1) / 7), at least 1 and at most 4, so a
+ *       category that fits on one page always has a free slot where another item could go, and a long category is
+ *       shown in pages of 28 that all have the same height;</li>
  *   <li>entries fill columns 1–7 of the content rows from the top left, row by row; a short last row stays
  *       left-aligned (entries come and go, so they are not centred);</li>
- *   <li>row 0 holds the category buttons, centred, when the shop has 2 or more categories; otherwise the shop info
- *       button sits in its configured slot;</li>
- *   <li>the bottom row holds only the buttons that apply, centred: previous page and next page (both, whenever the
- *       category has more than one page; the one with nowhere to go is inert), the balance button (only when row 0
- *       holds categories) and close.</li>
+ *   <li>the content rows hold no filler at all: only the top and bottom rows are framed ({@link #frame});</li>
+ *   <li>row 0 holds the info button (its slot comes from menus.yml);</li>
+ *   <li>the bottom row holds only the buttons that apply, centred, in this order: previous page, back (to the
+ *       category picker, only when the shop has one), close, next page. The arrows show whenever the category has
+ *       more than one page; the one with nowhere to go is inert.</li>
  * </ul>
  *
- * @param rows          chest rows (3–6)
- * @param pages         pages in the category (at least 1)
- * @param page          the page shown, 0-based and clamped to the pages there are
- * @param firstIndex    index of the first visible entry on this page
- * @param entrySlots    one slot per entry on this page, in entry order
- * @param categorySlots one slot per category button, in category order; empty without a category row
- * @param infoSlot      the shop info button's slot, or -1 when row 0 holds categories
- * @param bottom        the bottom-row buttons that apply and their slots
+ * @param rows       chest rows (3–6)
+ * @param pages      pages in the category (at least 1)
+ * @param page       the page shown, 0-based and clamped to the pages there are
+ * @param firstIndex index of the first visible entry on this page
+ * @param entrySlots one slot per entry on this page, in entry order
+ * @param bottom     the bottom-row buttons that apply and their slots
  */
 public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Integer> entrySlots,
-                         List<Integer> categorySlots, int infoSlot, Map<Button, Integer> bottom) {
+                         Map<Button, Integer> bottom) {
 
-    /** Entry columns per content row (columns 1–7; 0 and 8 are filler). */
+    /** Entry columns per content row (columns 1–7). */
     public static final int PER_ROW = 7;
     /** Most content rows a shop menu has. */
     public static final int MAX_CONTENT_ROWS = 4;
     /** Entries per page. */
     public static final int PER_PAGE = PER_ROW * MAX_CONTENT_ROWS;
-    /** Most category buttons row 0 can hold. */
-    public static final int MAX_CATEGORIES = 9;
 
-    /** A bottom-row button. */
-    public enum Button { PREV, INFO, CLOSE, NEXT }
+    /** A bottom-row button, in left-to-right order. */
+    public enum Button { PREV, BACK, CLOSE, NEXT }
 
     public ShopLayout {
         entrySlots = List.copyOf(entrySlots);
-        categorySlots = List.copyOf(categorySlots);
         bottom = Collections.unmodifiableMap(new EnumMap<>(bottom));
     }
 
@@ -56,12 +52,11 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
      *
      * @param visible       entries the viewer can see in the category
      * @param requestedPage 0-based page; clamped
-     * @param categoryCount categories in the shop (a tab row needs 2 or more; more than 9 are cut to 9)
-     * @param infoSlot      the configured info slot, used only without a tab row
+     * @param back          true when the shop has a category picker to go back to
      */
-    public static ShopLayout of(int visible, int requestedPage, int categoryCount, int infoSlot) {
+    public static ShopLayout of(int visible, int requestedPage, boolean back) {
         int count = Math.max(0, visible);
-        int contentRows = Math.max(1, Math.min(MAX_CONTENT_ROWS, (count + PER_ROW - 1) / PER_ROW));
+        int contentRows = contentRows(count);
         int rows = 2 + contentRows;
         int pages = Math.max(1, (count + PER_PAGE - 1) / PER_PAGE);
         int page = Math.max(0, Math.min(pages - 1, requestedPage));
@@ -70,16 +65,12 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
 
         List<Integer> entrySlots = contentSlots(contentRows).subList(0, onPage);
 
-        boolean tabs = categoryCount >= 2;
-        List<Integer> categorySlots = tabs
-                ? Centring.place(row(0), Math.min(MAX_CATEGORIES, categoryCount)) : List.of();
-
         List<Button> buttons = new ArrayList<>();
         if (pages > 1) {
             buttons.add(Button.PREV);
         }
-        if (tabs) {
-            buttons.add(Button.INFO);
+        if (back) {
+            buttons.add(Button.BACK);
         }
         buttons.add(Button.CLOSE);
         if (pages > 1) {
@@ -90,7 +81,12 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
         for (int i = 0; i < buttons.size(); i++) {
             bottom.put(buttons.get(i), placed.get(i));
         }
-        return new ShopLayout(rows, pages, page, first, entrySlots, categorySlots, tabs ? -1 : infoSlot, bottom);
+        return new ShopLayout(rows, pages, page, first, entrySlots, bottom);
+    }
+
+    /** Content rows for {@code count} entries: room for one more, at least 1, at most {@link #MAX_CONTENT_ROWS}. */
+    static int contentRows(int count) {
+        return Math.max(1, Math.min(MAX_CONTENT_ROWS, (Math.max(0, count) + 1 + PER_ROW - 1) / PER_ROW));
     }
 
     /** The slots of columns 1–7 of rows 1..contentRows, in reading order. */
@@ -102,6 +98,11 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
             }
         }
         return out;
+    }
+
+    /** True for a slot of the top or bottom row of a {@code rows}-row menu: the only rows that get filler. */
+    public static boolean frame(int slot, int rows) {
+        return slot < 9 || slot >= (rows - 1) * 9;
     }
 
     /** {@code count} buttons centred in chest row {@code row} by Sam's rule (1 → column 4; 2 → 3, 5; 3 → 3–5 …). */
