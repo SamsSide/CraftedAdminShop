@@ -155,15 +155,6 @@ final class IconFactory {
         return stack;
     }
 
-    /** Glints the stack (the selected category tab). */
-    static void glint(ItemStack stack) {
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            meta.setEnchantmentGlintOverride(true);
-            stack.setItemMeta(meta);
-        }
-    }
-
     static Component plainStyle(Component line) {
         return line.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }

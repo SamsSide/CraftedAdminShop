@@ -12,7 +12,7 @@ import java.util.UUID;
  * inventory's holder is one of these; the title never decides. Main thread only.
  */
 public abstract sealed class BaseMenuHolder implements InventoryHolder
-        permits ShopMenuHolder, ConfirmMenuHolder, PreviewMenuHolder {
+        permits PickerMenuHolder, ShopMenuHolder, ConfirmMenuHolder, PreviewMenuHolder {
 
     private final UUID viewer;
     private final long openedAt;

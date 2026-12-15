@@ -20,19 +20,76 @@
 # ═══════════════════════════════════════════════════════════════════════════
 
 # Internal schema version. Do not edit by hand - the plugin maintains it.
-config-version: 1
+config-version: 2
 
-# ── The shop ────────────────────────────────────────────────────────────────
-# The menu is 2 + (rows of entries, at most 4) rows tall: a category row (or the
-# info button) on top, the entries in columns 1-7, a button row at the bottom.
-shop:
+# ── The category picker ─────────────────────────────────────────────────────
+# A shop with two or more categories opens here first. The category buttons
+# sit centred in columns 1-7 (seven categories: slots 10-16); the info button
+# is in the top row and close in the middle of the bottom row. Only the top and
+# bottom rows get filler. A click on a category opens that category's items.
+picker:
   # <shop-title> = the 'title' in the shop file
   title: "<shop-title>"
   slots:
-    # Where the shop info button sits when the shop has no category buttons.
+    # The shop info button (top row)
     info: 4
   icons:
-    # Fills columns 0 and 8 of the entry rows and every empty slot.
+    # The top and bottom rows' empty slots. The category rows stay empty.
+    filler:
+      icon: "itemsadder:craftedui:filler_gray"
+      fallback: GRAY_STAINED_GLASS_PANE
+      name: " "
+      lore: []
+    # It uses the shop's own 'icon'; this icon is the one used when the shop has none.
+    # A lore line that is exactly <description> becomes the shop's description lines.
+    # <shop-title>, <balance>
+    info:
+      icon: "itemsadder:craftedui:btn_info"
+      fallback: BOOK
+      name: "<shop-title>"
+      lore:
+        - "<description>"
+        - ""
+        - "<gray>You have <balance>"
+    # A category button. It uses the category's own icon; this one is the fallback.
+    # <category-name>, <count> (items the player can see in it), <hint>
+    category:
+      icon: ""
+      fallback: PAPER
+      name: "<category-name>"
+      lore:
+        - "<gray><count> items"
+        - ""
+        - "<hint>"
+    close:
+      icon: "itemsadder:craftedui:btn_close"
+      fallback: BARRIER
+      name: "<red>Close"
+      lore: []
+  # Hint lines; Bedrock players see the 'bedrock' text. An empty line means no hint.
+  hints:
+    category:
+      java: "<gray>Click to open"
+      bedrock: "<gray>Tap to open"
+
+# ── The items ───────────────────────────────────────────────────────────────
+# The menu is 2 + (rows of entries, at most 4) rows tall, with room for at
+# least one more item: the info button on top, the entries in columns 1-7 from
+# the top-left, a button row at the bottom (previous page, back to the
+# categories, close, next page; only those that apply, centred). The entry rows
+# have no filler, so there is always space where more items could go. Long
+# categories show 28 entries a page.
+shop:
+  # A shop without categories. <shop-title> = the 'title' in the shop file
+  title: "<shop-title>"
+  # A category's page. <shop-title>, <category-name> (as written in the shop
+  # file), <category-text> (the same name without its colours), <page>, <pages>
+  category-title: "<dark_gray><category-text>"
+  slots:
+    # The info button (top row)
+    info: 4
+  icons:
+    # The top and bottom rows' empty slots. The entry rows stay empty.
     filler:
       icon: "itemsadder:craftedui:filler_gray"
       fallback: GRAY_STAINED_GLASS_PANE
@@ -51,23 +108,22 @@ shop:
       name: "<yellow>Next page"
       lore:
         - "<gray>Page <page> of <pages>"
+    # Back to the category picker (only in a shop with two or more categories).
+    back:
+      icon: "itemsadder:craftedui:btn_back"
+      fallback: ARROW
+      name: "<yellow>Back"
+      lore:
+        - "<gray>Back to the categories."
     close:
       icon: "itemsadder:craftedui:btn_close"
       fallback: BARRIER
       name: "<red>Close"
       lore: []
-    # The balance button in the bottom row (only when the top row holds categories).
-    # <balance>
-    balance:
-      icon: "itemsadder:craftedui:btn_info"
-      fallback: BOOK
-      name: "<yellow>Your balance"
-      lore:
-        - "<gray>You have <balance>"
-    # The shop info button (top row, when the shop has no categories). It uses the
-    # shop's own 'icon'; this icon is the one used when the shop has none.
+    # The info button of a shop without categories. It uses the shop's own
+    # 'icon'; this icon is the one used when the shop has none.
     # A lore line that is exactly <description> becomes the shop's description lines.
-    # <shop-title>, <balance>
+    # <shop-title>, <balance>, <page>, <pages>
     info:
       icon: "itemsadder:craftedui:btn_info"
       fallback: BOOK
@@ -76,13 +132,16 @@ shop:
         - "<description>"
         - ""
         - "<gray>You have <balance>"
-    # A category button. It uses the category's own icon; this one is the fallback.
-    # <category-name>
-    category:
+    # The info button of a category's page. It uses the category's own icon;
+    # this one is the fallback. <category-name>, <shop-title>, <balance>, <page>, <pages>
+    category-info:
       icon: ""
       fallback: PAPER
       name: "<category-name>"
-      lore: []
+      lore:
+        - "<gray>Page <page> of <pages>"
+        - ""
+        - "<gray>You have <balance>"
 
   # Single lines used inside the state blocks below.
   lines:
@@ -90,9 +149,6 @@ shop:
     limit: "<gray><left> of <white><limit></white> left <period>"
     # <left>: the entry's global stock
     stock: "<gray><white><left></white> left"
-    # The lore line on the selected category button (the others show the
-    # 'category-other' hint below)
-    category-selected: "<green>Selected"
 
   # Hint lines. A state names one with 'hint'; Bedrock players see the 'bedrock' text.
   # An empty line means no hint.
@@ -106,22 +162,18 @@ shop:
     preview:
       java: "<gray>Right-click to preview"
       bedrock: ""
-    # The lore line on a category button that isn't selected
-    category-other:
-      java: "<gray>Click to open"
-      bedrock: "<gray>Tap to open"
 
   # What an entry's lore looks like after its own name and lore, by state.
-  # The lore lines may use: <price> <shortfall> <reset> <period> <hint>, plus the
-  # lines above as <limit-lines> (one per limit) and <stock-line>. Lines left
-  # empty by a missing limit or stock are dropped.
+  # The lore lines may use: <price> <balance> <shortfall> <reset> <period> <hint>,
+  # plus the lines above as <limit-lines> (one per limit) and <stock-line>. Lines
+  # left empty by a missing limit or stock are dropped.
   # 'icon' / 'fallback' replace the entry's icon in that state ("" keeps the entry's).
   states:
     available:
       hint: buy
       lore:
         - ""
-        - "<gray>Price <dark_gray>»</dark_gray> <price>"
+        - "<gray>Price: <price>"
         - "<limit-lines>"
         - "<stock-line>"
         - ""
@@ -137,8 +189,7 @@ shop:
       hint: buy
       lore:
         - ""
-        - "<red>Price <dark_gray>»</dark_gray> <price>"
-        - "<red>You need <shortfall> more"
+        - "<gray>Price: <price>"
         - "<limit-lines>"
         - ""
         - "<hint>"

@@ -52,6 +52,7 @@ public final class MenuListener implements Listener {
         }
         try {
             switch (holder) {
+                case PickerMenuHolder picker -> pickerClick(player, picker, raw, event);
                 case ShopMenuHolder shop -> shopClick(player, shop, raw, event);
                 case ConfirmMenuHolder confirm -> confirmClick(player, confirm, raw, event);
                 case PreviewMenuHolder preview -> previewClick(player, preview, raw, event);
@@ -76,12 +77,32 @@ public final class MenuListener implements Listener {
         }
     }
 
+    // ------------------------------------------------------------------ picker
+
+    private void pickerClick(Player player, PickerMenuHolder holder, int slot, InventoryClickEvent event) {
+        PickerMenuHolder.Action action = holder.action(slot);
+        if (action == null || !ClickRules.button(event.getClick()) || !holder.acceptClick(now(), CLICK_GAP_MILLIS)) {
+            return; // filler, empty, the info button: nothing, no sound
+        }
+        switch (action) {
+            case PickerMenuHolder.Open open -> menus.later(player, holder, () -> {
+                BaseMenuHolder shown = menus.showShop(player, holder.shopId(), open.categoryId(), 0, null);
+                menus.deps().sounds().play(player, SoundEvent.CLICK);
+                refreshBalance(player, shown);
+            });
+            case PickerMenuHolder.Close close -> menus.later(player, holder, () -> {
+                player.closeInventory();
+                menus.deps().sounds().play(player, SoundEvent.BACK);
+            });
+        }
+    }
+
     // ------------------------------------------------------------------ shop
 
     private void shopClick(Player player, ShopMenuHolder holder, int slot, InventoryClickEvent event) {
         ShopMenuHolder.Action action = holder.action(slot);
         if (action == null) {
-            return; // filler, empty, info, balance, the selected tab: nothing, no sound
+            return; // filler, empty, the info button, an inert page arrow: nothing, no sound
         }
         if (action instanceof ShopMenuHolder.Buy buy) {
             entryClick(player, holder, buy, ClickRules.entry(event.getClick()));
@@ -91,9 +112,10 @@ public final class MenuListener implements Listener {
             return;
         }
         switch (action) {
-            case ShopMenuHolder.Tab tab -> menus.later(player, holder, () -> {
-                menus.showShop(player, holder.shopId(), tab.categoryId(), 0, holder);
-                menus.deps().sounds().play(player, SoundEvent.CLICK);
+            case ShopMenuHolder.Back back -> menus.later(player, holder, () -> {
+                BaseMenuHolder shown = menus.showShop(player, holder.shopId(), "", 0, null);
+                menus.deps().sounds().play(player, SoundEvent.BACK);
+                refreshBalance(player, shown);
             });
             case ShopMenuHolder.Prev prev -> menus.later(player, holder, () -> {
                 menus.showShop(player, holder.shopId(), holder.categoryId(), prev.toPage(), holder);
@@ -149,12 +171,21 @@ public final class MenuListener implements Listener {
 
     private void redrawShop(Player player, ShopMenuHolder holder) {
         menus.later(player, holder, () -> {
-            ShopMenuHolder shown = menus.showShop(player, holder.shopId(), holder.categoryId(), holder.page(), holder);
-            if (shown != null) {
-                menus.deps().catalog().shop(shown.shopId())
-                        .ifPresent(shop -> menus.refreshBalanceThenRedraw(player, shown, shop));
-            }
+            BaseMenuHolder shown = menus.showShop(player, holder.shopId(), holder.categoryId(), holder.page(), holder);
+            refreshBalance(player, shown);
         });
+    }
+
+    /** Reloads a CraftedEconomy / virtual balance for the menu just shown and redraws it in place when it arrives. */
+    private void refreshBalance(Player player, BaseMenuHolder shown) {
+        String shopId = switch (shown) {
+            case PickerMenuHolder p -> p.shopId();
+            case ShopMenuHolder s -> s.shopId();
+            case null, default -> null;
+        };
+        if (shopId != null) {
+            menus.deps().catalog().shop(shopId).ifPresent(shop -> menus.refreshBalanceThenRedraw(player, shown, shop));
+        }
     }
 
     // ------------------------------------------------------------------ confirm
@@ -209,12 +240,9 @@ public final class MenuListener implements Listener {
                         return;
                     }
                     menus.later(player, holder, () -> {
-                        ShopMenuHolder shown = menus.showShop(player, holder.shopId(), holder.categoryId(),
+                        BaseMenuHolder shown = menus.showShop(player, holder.shopId(), holder.categoryId(),
                                 holder.page(), null);
-                        if (shown != null) {
-                            menus.deps().catalog().shop(shown.shopId())
-                                    .ifPresent(shop -> menus.refreshBalanceThenRedraw(player, shown, shop));
-                        }
+                        refreshBalance(player, shown);
                     });
                 });
     }

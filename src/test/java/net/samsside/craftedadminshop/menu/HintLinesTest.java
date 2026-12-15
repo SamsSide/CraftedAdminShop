@@ -33,11 +33,14 @@ class HintLinesTest {
     }
 
     @Test
-    void otherCategoryTabSaysTapOnBedrock() throws Exception {
-        MenuConfig.MenuSpec shop = bundled().shop();
+    void pickerCategorySaysTapOnBedrock() throws Exception {
+        MenuConfig.MenuSpec picker = bundled().picker();
+        List<String> lore = picker.icon("category").lore();
 
-        assertEquals("<gray>Tap to open", HintLines.forViewer(shop, "category-other", true));
-        assertEquals("<gray>Click to open", HintLines.forViewer(shop, "category-other", false));
+        assertEquals(List.of("<gray><count> items", "", "<gray>Tap to open"),
+                HintLines.expand(lore, HintLines.forViewer(picker, "category", true)));
+        assertEquals(List.of("<gray><count> items", "", "<gray>Click to open"),
+                HintLines.expand(lore, HintLines.forViewer(picker, "category", false)));
     }
 
     @Test

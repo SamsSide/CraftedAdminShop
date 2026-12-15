@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /**
  * The validated form of {@code menus.yml}: titles, slots, icons, entry state blocks and hint lines for the
- * three shared menus ({@code shop}, {@code confirm}, {@code preview}). Texts are raw MiniMessage /
+ * shared menus ({@code picker}, {@code shop}, {@code confirm}, {@code preview}). Texts are raw MiniMessage /
  * legacy templates; the menu code renders them with its own placeholders.
  *
  * <p>Anything missing or invalid in the admin's file falls back to the bundled copy, so every menu and
@@ -22,6 +22,7 @@ import java.util.function.Consumer;
  */
 public record MenuConfig(Map<String, MenuSpec> menus) {
 
+    public static final String PICKER = "picker";
     public static final String SHOP = "shop";
     public static final String CONFIRM = "confirm";
     public static final String PREVIEW = "preview";
@@ -60,8 +61,9 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
     /**
      * One menu.
      *
-     * @param id     shop, confirm or preview
+     * @param id     picker, shop, confirm or preview
      * @param title  title template
+     * @param categoryTitle title template of a category's page ({@code shop} only, else "")
      * @param rows   fixed row count, or 0 when the menu sizes itself (shop)
      * @param slots  named slot numbers (info, entry, confirm, preview, cancel, item)
      * @param icons  named icons
@@ -69,7 +71,7 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
      * @param hints  named hint lines (shop only)
      * @param states entry state blocks (shop only)
      */
-    public record MenuSpec(String id, String title, int rows, Map<String, Integer> slots,
+    public record MenuSpec(String id, String title, String categoryTitle, int rows, Map<String, Integer> slots,
                            Map<String, IconSpec> icons, Map<String, String> lines,
                            Map<String, HintSpec> hints, Map<String, StateSpec> states) {
 
@@ -111,6 +113,10 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
         return spec;
     }
 
+    public MenuSpec picker() {
+        return menu(PICKER);
+    }
+
     public MenuSpec shop() {
         return menu(SHOP);
     }
@@ -132,7 +138,7 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
      */
     public static MenuConfig from(YamlConfiguration user, YamlConfiguration bundled, Consumer<String> warn) {
         Map<String, MenuSpec> menus = new LinkedHashMap<>();
-        for (String id : List.of(SHOP, CONFIRM, PREVIEW)) {
+        for (String id : List.of(PICKER, SHOP, CONFIRM, PREVIEW)) {
             menus.put(id, parseMenu(id, user, bundled, warn));
         }
         return new MenuConfig(menus);
@@ -147,6 +153,8 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
         }
 
         String title = text(mine, base, "title", id + ".title", warn);
+        String categoryTitle = base.isSet("category-title")
+                ? text(mine, base, "category-title", id + ".category-title", warn) : "";
         int rows = 0;
         if (base.isSet("rows")) {
             rows = rows(mine, base, id, warn);
@@ -208,7 +216,7 @@ public record MenuConfig(Map<String, MenuSpec> menus) {
                 states.put(name, new StateSpec(override, lore, hint));
             }
         }
-        return new MenuSpec(id, title, rows, slots, icons, lines, hints, states);
+        return new MenuSpec(id, title, categoryTitle, rows, slots, icons, lines, hints, states);
     }
 
     private static ConfigurationSection sub(ConfigurationSection parent, String path) {

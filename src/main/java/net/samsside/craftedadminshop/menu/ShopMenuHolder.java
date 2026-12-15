@@ -7,22 +7,22 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 
 /**
- * The shop menu (spec §7.1). Holds what was rendered: the shop, category, page, catalog generation and, per slot,
+ * A shop's item menu (spec 2.1 §2.3): a shop without categories, or one category's page. Holds what was rendered: the shop, category, page, catalog generation and, per slot,
  * the action with the entry id and the price the viewer saw. A click resolves through {@link #action(int)}, never
  * through the clicked item. Main thread only.
  */
 public final class ShopMenuHolder extends BaseMenuHolder {
 
-    /** What a slot does. A slot without one is inert (filler, empty, an info or balance button). */
-    public sealed interface Action permits Buy, Tab, Prev, Next, Close {
+    /** What a slot does. A slot without one is inert (filler, empty, the info button). */
+    public sealed interface Action permits Buy, Back, Prev, Next, Close {
     }
 
     /** An entry: left → purchase (or confirm), right → preview. */
     public record Buy(String entryId, long renderedPrice, boolean owned) implements Action {
     }
 
-    /** A category tab. */
-    public record Tab(String categoryId) implements Action {
+    /** Back to the shop's category picker. */
+    public record Back() implements Action {
     }
 
     /** Previous page. */

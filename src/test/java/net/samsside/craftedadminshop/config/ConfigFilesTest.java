@@ -147,4 +147,20 @@ class ConfigFilesTest {
                 loaded.settings().sounds().resolve(SoundEvent.SUCCESS).orElseThrow().key().asString());
         assertTrue(loaded.warnings().isEmpty(), loaded.warnings().toString());
     }
+
+    @Test
+    void editedV1MenusMigrateThenMergeAndLoadWithoutWarnings() throws Exception {
+        YamlConfiguration user = ConfigMerger.loadBundled(ConfigMigration.MENUS_V1_DEFAULT);
+        user.set("shop.icons.close.name", "<red>Shut");
+        Files.writeString(dir.resolve("menus.yml"), user.saveToString());
+
+        ConfigFiles.Loaded loaded = ConfigFiles.load(dir.toFile(), LOG);
+
+        assertTrue(loaded.warnings().isEmpty(), loaded.warnings().toString());
+        assertEquals("<red>Shut", loaded.menus().shop().icon("close").name());
+        assertEquals("<gray>Back to the categories.", loaded.menus().shop().icon("back").lore().get(0));
+        YamlConfiguration now = YamlConfiguration.loadConfiguration(dir.resolve("menus.yml").toFile());
+        assertEquals(2, now.getInt("config-version"));
+        assertTrue(now.isSet("picker.icons.category.name"), "the merge added the new picker section");
+    }
 }
