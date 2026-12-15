@@ -114,6 +114,26 @@ class ShopLoaderTest {
     }
 
     @Test
+    void layoutIsListByDefaultAndCentredWhenAsked() throws IOException {
+        write(dir, "a.yml", shop(entry("x", "")));
+        write(dir, "b.yml", "layout: centred\n" + shop(entry("x", "")));
+        write(dir, "c.yml", "layout: Centered\n" + shop(entry("x", "")));
+        write(dir, "d.yml", "layout: sideways\n" + shop(entry("x", "")));
+        write(dir, "e.yml", "layout: [centred]\n" + shop(entry("x", "")));
+
+        LoadReport report = load();
+
+        assertEquals(List.of(), report.errors());
+        assertFalse(report.shops().get("a").centred());
+        assertTrue(report.shops().get("b").centred());
+        assertTrue(report.shops().get("c").centred());
+        assertFalse(report.shops().get("d").centred());
+        assertFalse(report.shops().get("e").centred(), "a non-text layout still loads the shop");
+        assertEquals(List.of("Shop d: layout 'sideways' must be list or centred; using list.",
+                "Shop e: layout '(not a word)' must be list or centred; using list."), report.warnings());
+    }
+
+    @Test
     void skipsEntryWithUnknownCurrency() throws IOException {
         write(dir, "a.yml", shop(entry("good", "") + entry("bad", "    currency: nope\n")));
 

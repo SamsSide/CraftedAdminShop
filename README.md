@@ -320,6 +320,9 @@ confirm-at: 0
 
 enabled: true
 
+# Optional. list (default) = from the top left; centred = a fixed set, each short row centred.
+layout: list
+
 # Optional. No categories = one grid of entries. Two or more = a category picker first.
 categories:
   seeds:
@@ -396,6 +399,7 @@ entries:
 | `open-permission` | Permission needed to open the shop. Checked only when a player runs `/cas open`; console ignores it. |
 | `confirm-at` | Price at or over which a purchase asks "Are you sure?". `0` means use `confirm.default-threshold` from `config.yml`. |
 | `enabled` | `false` closes the shop. |
+| `layout` | `list` (default): entries fill columns 1–7 from the top left, for stock that comes and goes. `centred` (or `centered`): a fixed set, so each page's short last row is centred (5 entries take columns 2–6, 2 take 3 and 5). Anything else warns and uses `list`. Added in 2.1.1. |
 | `categories.<id>` | `name`, `icon` and `order` for a category button. With two or more categories the shop opens on a category picker; each category gets its own paged menu. |
 | `entries.<id>` | The items for sale, below. |
 

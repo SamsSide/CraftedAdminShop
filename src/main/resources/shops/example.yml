@@ -28,6 +28,10 @@ confirm-at: 0
 
 enabled: true
 
+# list (default) = entries fill from the top left (stock that comes and goes).
+# centred = a fixed set: each page's short last row sits in the middle (5 entries: columns 2-6).
+layout: list
+
 # No 'categories:' section = one grid of entries and no category buttons.
 entries:
   bread:

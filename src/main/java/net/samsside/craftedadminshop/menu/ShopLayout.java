@@ -14,7 +14,9 @@ import java.util.Map;
  *       category that fits on one page always has a free slot where another item could go, and a long category is
  *       shown in pages of 28 that all have the same height;</li>
  *   <li>entries fill columns 1–7 of the content rows from the top left, row by row; a short last row stays
- *       left-aligned (entries come and go, so they are not centred);</li>
+ *       left-aligned (entries come and go, so they are not centred). A shop with {@code layout: centred} is a
+ *       fixed set instead: whole rows fill in reading order and the last, short row is centred
+ *       ({@link Centring}, so 5 entries take columns 2–6);</li>
  *   <li>the content rows hold no filler at all: only the top and bottom rows are framed ({@link #frame});</li>
  *   <li>row 0 holds the info button (its slot comes from menus.yml);</li>
  *   <li>the bottom row holds only the buttons that apply, centred, in this order: previous page, back (to the
@@ -55,6 +57,18 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
      * @param back          true when the shop has a category picker to go back to
      */
     public static ShopLayout of(int visible, int requestedPage, boolean back) {
+        return of(visible, requestedPage, back, false);
+    }
+
+    /**
+     * The layout of one page.
+     *
+     * @param visible       entries the viewer can see in the category
+     * @param requestedPage 0-based page; clamped
+     * @param back          true when the shop has a category picker to go back to
+     * @param centred       true for a {@code layout: centred} shop: the page's short last row is centred
+     */
+    public static ShopLayout of(int visible, int requestedPage, boolean back, boolean centred) {
         int count = Math.max(0, visible);
         int contentRows = contentRows(count);
         int rows = 2 + contentRows;
@@ -63,7 +77,9 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
         int first = page * PER_PAGE;
         int onPage = Math.max(0, Math.min(PER_PAGE, count - first));
 
-        List<Integer> entrySlots = contentSlots(contentRows).subList(0, onPage);
+        List<Integer> entrySlots = centred
+                ? Centring.place(contentSlots(contentRows), onPage)
+                : contentSlots(contentRows).subList(0, onPage);
 
         List<Button> buttons = new ArrayList<>();
         if (pages > 1) {

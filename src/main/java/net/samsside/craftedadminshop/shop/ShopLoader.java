@@ -56,7 +56,7 @@ public final class ShopLoader {
     private static final Pattern ITEM_REF =
             Pattern.compile("itemsadder:[a-z0-9_.-]+:[a-z0-9_.-]+|material:[A-Z0-9_]+");
     private static final Set<String> SHOP_KEYS = Set.of("config-version", "title", "icon", "description", "currency",
-            "open-permission", "confirm-at", "enabled", "categories", "entries");
+            "open-permission", "confirm-at", "enabled", "layout", "categories", "entries");
     private static final Set<String> CATEGORY_KEYS = Set.of("name", "icon", "order");
     private static final Set<String> ENTRY_KEYS = Set.of("category", "order", "enabled", "icon", "icon-data",
             "icon-amount", "name", "lore", "price", "currency", "confirm", "buy-permission", "hide-when-locked",
@@ -187,6 +187,14 @@ public final class ShopLoader {
         }
         long confirmAt = whole(yaml.get("confirm-at"), "confirm-at", 0, 0, MAX_PRICE);
         boolean enabled = bool(yaml, "enabled", true);
+        // optional and only cosmetic: anything but list/centred warns and uses list, never skips the shop
+        Object layoutRaw = yaml.get("layout", "list");
+        String layout = layoutRaw instanceof String str ? str.trim().toLowerCase(Locale.ROOT) : "";
+        boolean centred = layout.equals("centred") || layout.equals("centered");
+        if (!centred && !layout.equals("list")) {
+            String shown = layoutRaw instanceof String str && str.length() <= 32 ? str.trim() : "(not a word)";
+            warnings.add("Shop " + id + ": layout '" + shown + "' must be list or centred; using list.");
+        }
 
         List<Category> categories = parseCategories(id, yaml, warnings);
         Set<String> categoryIds = new LinkedHashSet<>();
@@ -219,7 +227,7 @@ public final class ShopLoader {
         entries.sort(Comparator.comparingInt(Entry::order)); // stable: ties keep file order
 
         return new Shop(id, title, iconRef, description, currency, openPermission, confirmAt, enabled, categories,
-                entries);
+                entries, centred);
     }
 
     private static List<Category> parseCategories(String shopId, YamlConfiguration yaml, List<String> warnings)
