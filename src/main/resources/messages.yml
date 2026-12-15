@@ -52,8 +52,10 @@ reload:
 purchase:
   # <item>, <price>
   success: "<prefix><green>You bought <white><item></white> for <price>."
-  # <balance>
-  balance: "<prefix><gray>You have <balance> left."
+  # Sent after "success" with what the player has left. <balance>
+  # Off by default (""): the success line already says what was paid. To show it,
+  # e.g. "<prefix><gray>You have <balance> left."
+  balance: ""
   # <item>, <price>, <balance>
   not-enough: "<prefix><red>You need <price> for <white><item></white>. You have <balance>."
   # <item>
