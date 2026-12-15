@@ -57,6 +57,22 @@ class MessagesTest {
     }
 
     @Test
+    void theBalanceLineAfterAPurchaseIsOffByDefault() throws Exception {
+        Messages m = messages("");
+
+        assertFalse(m.isEnabled("purchase.balance", false));
+        assertTrue(m.isEnabled("purchase.success", false));
+    }
+
+    @Test
+    void theBalanceLineCanBeSwitchedBackOn() throws Exception {
+        Messages m = messages("purchase:\n  balance: \"<prefix>You have <balance> left.\"\n");
+
+        assertEquals("ѕʜᴏᴘ » You have 5 left.",
+                m.plain("purchase.balance", false, Placeholder.unparsed("balance", "5")));
+    }
+
+    @Test
     void unknownKeyRendersAsTheKeyNotNull() throws Exception {
         assertEquals("no.such.key", messages("").plain("no.such.key", false));
     }

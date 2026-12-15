@@ -571,6 +571,10 @@ replaced for Bedrock players by repeating its path under a top-level `bedrock:` 
 The comment above each key in the file lists the placeholders it accepts, for example `purchase.success` takes
 `<item>` and `<price>`.
 
+`purchase.balance` ("You have … left", sent after a purchase) ships empty since 2.1.2, so a purchase says only
+"You bought <item> for <price>". Give it text to bring the line back; a file made by an older version keeps its own
+value until you change it.
+
 ---
 
 ## PlaceholderAPI
