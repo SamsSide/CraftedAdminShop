@@ -171,6 +171,8 @@ class ConfigFilesTest {
         // a read-only folder: the file still reads, but the menus-v1.yml.bak copy (and any save) fails
         assertTrue(dir.toFile().setWritable(false));
         try {
+            org.junit.jupiter.api.Assumptions.assumeFalse(Files.isWritable(dir),
+                    "running as root: a read-only folder can't be simulated");
             ConfigFiles.LoadException failure = assertThrows(ConfigFiles.LoadException.class,
                     () -> ConfigFiles.load(dir.toFile(), LOG));
             assertTrue(failure.getMessage().contains("menus.yml"), failure.getMessage());
