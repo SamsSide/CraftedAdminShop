@@ -16,7 +16,7 @@ import java.util.Map;
  *   <li>entries fill columns 1–7 of the content rows from the top left, row by row; a short last row stays
  *       left-aligned (entries come and go, so they are not centred);</li>
  *   <li>the content rows hold no filler at all: only the top and bottom rows are framed ({@link #frame});</li>
- *   <li>row 0 holds the info button in its configured slot;</li>
+ *   <li>row 0 holds the info button (its slot comes from menus.yml);</li>
  *   <li>the bottom row holds only the buttons that apply, centred, in this order: previous page, back (to the
  *       category picker, only when the shop has one), close, next page. The arrows show whenever the category has
  *       more than one page; the one with nowhere to go is inert.</li>
@@ -27,10 +27,9 @@ import java.util.Map;
  * @param page       the page shown, 0-based and clamped to the pages there are
  * @param firstIndex index of the first visible entry on this page
  * @param entrySlots one slot per entry on this page, in entry order
- * @param infoSlot   the info button's slot (the configured one)
  * @param bottom     the bottom-row buttons that apply and their slots
  */
-public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Integer> entrySlots, int infoSlot,
+public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Integer> entrySlots,
                          Map<Button, Integer> bottom) {
 
     /** Entry columns per content row (columns 1–7). */
@@ -54,9 +53,8 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
      * @param visible       entries the viewer can see in the category
      * @param requestedPage 0-based page; clamped
      * @param back          true when the shop has a category picker to go back to
-     * @param infoSlot      the configured info slot
      */
-    public static ShopLayout of(int visible, int requestedPage, boolean back, int infoSlot) {
+    public static ShopLayout of(int visible, int requestedPage, boolean back) {
         int count = Math.max(0, visible);
         int contentRows = contentRows(count);
         int rows = 2 + contentRows;
@@ -83,7 +81,7 @@ public record ShopLayout(int rows, int pages, int page, int firstIndex, List<Int
         for (int i = 0; i < buttons.size(); i++) {
             bottom.put(buttons.get(i), placed.get(i));
         }
-        return new ShopLayout(rows, pages, page, first, entrySlots, infoSlot, bottom);
+        return new ShopLayout(rows, pages, page, first, entrySlots, bottom);
     }
 
     /** Content rows for {@code count} entries: room for one more, at least 1, at most {@link #MAX_CONTENT_ROWS}. */

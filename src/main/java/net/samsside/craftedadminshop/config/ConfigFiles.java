@@ -60,6 +60,12 @@ public final class ConfigFiles {
             throw new LoadException("Could not create " + dataFolder, null);
         }
         ConfigMigration.migrateOldFiles(dataFolder, log);
+        List<String> pending = ConfigMigration.pending(dataFolder);
+        if (!pending.isEmpty()) {
+            // merging would stamp the new config-version on an old file and its upgrade would never run
+            throw new LoadException("Could not upgrade " + String.join(", ", pending)
+                    + " (see the error above); the file is left as it was.", null);
+        }
 
         merge(dataFolder, CONFIG, Set.of("currencies"), log);
         merge(dataFolder, MESSAGES, Set.of(), log);

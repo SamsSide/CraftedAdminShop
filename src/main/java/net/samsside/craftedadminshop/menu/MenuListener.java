@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.logging.Level;
 
 /**
- * The one listener for the shop, confirm and preview menus. A menu is ours when its top inventory's holder is a
+ * The one listener for the picker, shop, confirm and preview menus. A menu is ours when its top inventory's holder is a
  * {@link BaseMenuHolder} (never the title). Every click in the top inventory is cancelled first, before any lookup,
  * and resolved through the holder's slot map, never the clicked item. While one is open, shift-click, number keys,
  * off-hand swap, double-click collect, drops and clicks outside the window are cancelled in the player's own
@@ -81,8 +81,11 @@ public final class MenuListener implements Listener {
 
     private void pickerClick(Player player, PickerMenuHolder holder, int slot, InventoryClickEvent event) {
         PickerMenuHolder.Action action = holder.action(slot);
-        if (action == null || !ClickRules.button(event.getClick()) || !holder.acceptClick(now(), CLICK_GAP_MILLIS)) {
-            return; // filler, empty, the info button: nothing, no sound
+        if (action == null || !ClickRules.button(event.getClick()) || !holder.settled(now())
+                || !holder.acceptClick(now(), CLICK_GAP_MILLIS)) {
+            // filler, empty, the info button: nothing, no sound; nor a click meant for the screen this replaced
+            // (one Bedrock tap on Back can arrive as several clicks, and must not open the category under it)
+            return;
         }
         switch (action) {
             case PickerMenuHolder.Open open -> menus.later(player, holder, () -> {
@@ -107,6 +110,9 @@ public final class MenuListener implements Listener {
         if (action instanceof ShopMenuHolder.Buy buy) {
             entryClick(player, holder, buy, ClickRules.entry(event.getClick()));
             return;
+        }
+        if (action instanceof ShopMenuHolder.Back && !holder.settled(now())) {
+            return; // the picker click that opened this page, landing again on the Back now under it
         }
         if (!ClickRules.button(event.getClick()) || !holder.acceptClick(now(), CLICK_GAP_MILLIS)) {
             return;

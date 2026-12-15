@@ -249,9 +249,12 @@ class ConfigMigrationTest {
 
         assertTrue(ConfigMigration.migrateOldFiles(dir.toFile(), LOG));
 
+        assertEquals(user.saveToString(), Files.readString(dir.resolve("menus-v1.yml.bak")), "backup written");
         YamlConfiguration now = YamlConfiguration.loadConfiguration(dir.resolve("menus.yml").toFile());
         assertEquals(2, now.getInt("config-version"));
         assertEquals("<red>Shut", now.getString("shop.icons.close.name"), "an edit is kept");
+        assertTrue(Files.readString(dir.resolve("menus.yml")).contains("The entry rows stay empty."),
+                "untouched 2.0 comments take the 2.1 wording");
         assertEquals(java.util.List.of("", "<green>Yours"), now.getStringList("shop.states.owned.lore"));
         assertEquals(java.util.List.of("", "<gray>Price: <price>", "<limit-lines>", "", "<hint>"),
                 now.getStringList("shop.states.cant-afford.lore"), "an untouched default takes the new value");

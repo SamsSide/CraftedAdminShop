@@ -61,8 +61,7 @@ final class ShopMenu {
             }
         }
         boolean back = ShopMenus.hasPicker(shop);
-        int configuredInfo = spec.slots().getOrDefault("info", DEFAULT_INFO_SLOT);
-        ShopLayout layout = ShopLayout.of(visible.size(), page, back, configuredInfo);
+        ShopLayout layout = ShopLayout.of(visible.size(), page, back);
         int size = layout.rows() * 9;
 
         Component balance = menus.balance(player, shop);

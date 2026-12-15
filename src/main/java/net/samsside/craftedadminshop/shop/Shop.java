@@ -15,7 +15,7 @@ import java.util.Optional;
  * @param openPermission "" = anyone; checked when a player (not the console) opens the shop
  * @param confirmAt      price at/over which an {@code auto} entry confirms; 0 = use the config default
  * @param enabled        false = loaded but cannot be opened
- * @param categories     empty = one grid and no tab row
+ * @param categories     empty = one grid; two or more = a category picker first
  * @param entries        the entries that passed validation
  */
 public record Shop(String id, String title, String iconRef, List<String> description, String currencyId,

@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -43,24 +45,64 @@ public final class ConfigMigration {
     private ConfigMigration() {
     }
 
+    /** One upgrade step. */
+    private interface Step {
+        boolean run(File dataFolder, Logger log) throws IOException, InvalidConfigurationException;
+    }
+
     /**
-     * Upgrades any old file in {@code dataFolder}: v1 files first, then a v2 {@code config.yml}.
+     * Upgrades any old file in {@code dataFolder}: v1 files first, then a v2 {@code config.yml}, then a v1
+     * {@code menus.yml}. Each step runs on its own, so one file that can't be upgraded never stops the others. A
+     * file whose step failed is left as it was; {@link #pending} then still reports it and the loader refuses to
+     * merge over it.
      *
      * @return true when at least one file was migrated
      */
     public static boolean migrateOldFiles(File dataFolder, Logger log) {
         boolean migrated = false;
-        try {
-            migrated |= migrateConfig(dataFolder, log);
-            migrated |= migrateMessages(dataFolder, log);
-            migrated |= migrateConfigV2(dataFolder, log);
-            migrated |= migrateMenusV1(dataFolder, log);
-        } catch (IOException | InvalidConfigurationException failure) {
-            // The files are left as they were (a rename happens last); the loader reports the parse error.
-            log.log(Level.SEVERE, "Could not upgrade the old configuration files in " + dataFolder
-                    + "; leaving them untouched.", failure);
+        for (Step step : new Step[] {ConfigMigration::migrateConfig, ConfigMigration::migrateMessages,
+                ConfigMigration::migrateConfigV2, ConfigMigration::migrateMenusV1}) {
+            try {
+                migrated |= step.run(dataFolder, log);
+            } catch (IOException | InvalidConfigurationException failure) {
+                // The file is left as it was (a rename or save happens last); the loader reports a parse error.
+                log.log(Level.SEVERE, "Could not upgrade an old configuration file in " + dataFolder
+                        + "; leaving it untouched.", failure);
+            }
         }
         return migrated;
+    }
+
+    /**
+     * The plugin's own files still at an old version after {@link #migrateOldFiles} (an upgrade step failed), for the
+     * loader: merging over one would stamp the new version on it and its upgrade would never run. A file that does
+     * not parse is not listed (the loader reports it as broken).
+     */
+    public static List<String> pending(File dataFolder) {
+        List<String> out = new ArrayList<>();
+        if (versionIs(new File(dataFolder, CONFIG), 1) || versionIs(new File(dataFolder, CONFIG), 2)) {
+            out.add(CONFIG);
+        }
+        if (versionIs(new File(dataFolder, MESSAGES), 1)) {
+            out.add(MESSAGES);
+        }
+        if (versionIs(new File(dataFolder, MENUS), 1)) {
+            out.add(MENUS);
+        }
+        return out;
+    }
+
+    private static boolean versionIs(File file, int version) {
+        if (!file.isFile()) {
+            return false;
+        }
+        try {
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.load(file);
+            return yaml.getInt("config-version", 0) == version;
+        } catch (IOException | InvalidConfigurationException unreadable) {
+            return false;
+        }
     }
 
     private static boolean migrateConfig(File dataFolder, Logger log)
@@ -163,7 +205,17 @@ public final class ConfigMigration {
             return true;
         }
         int updated = migrateMenusV1ToV2(user, v1, v2);
+        List<String> unused = new ArrayList<>();
+        for (String key : v1.getKeys(true)) {
+            if (!v1.isConfigurationSection(key) && !v2.isSet(key) && user.isSet(key)) {
+                unused.add(key);
+            }
+        }
         user.save(file);
+        if (!unused.isEmpty()) {
+            log.warning("menus.yml: your edited " + String.join(", ", unused) + " are no longer used in 2.1 (the "
+                    + "category tabs and the balance button are gone). The picker's look is in picker: now.");
+        }
         log.info("Upgraded menus.yml from v1 to v2: " + updated + " untouched 2.0.0 default(s) took the new value; "
                 + "your own edits were kept. The old file is " + backup.getName() + ".");
         return true;
@@ -188,6 +240,15 @@ public final class ConfigMigration {
             } else if (!v2.isConfigurationSection(key) && !Objects.equals(v2.get(key), v1.get(key))) {
                 user.set(key, v2.get(key));
                 changed++;
+            }
+        }
+        // the 2.0 comments describe the old layout: a key v2 still has whose comments are still 2.0's takes v2's
+        for (String key : v2.getKeys(true)) {
+            if (user.isSet(key) && user.getComments(key).equals(v1.getComments(key))) {
+                user.setComments(key, v2.getComments(key));
+            }
+            if (user.isSet(key) && user.getInlineComments(key).equals(v1.getInlineComments(key))) {
+                user.setInlineComments(key, v2.getInlineComments(key));
             }
         }
         // a v1 section v2 dropped (shop.icons.balance) that is now empty goes too

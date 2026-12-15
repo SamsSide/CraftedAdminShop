@@ -7,9 +7,9 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 
 /**
- * A shop's item menu (spec 2.1 §2.3): a shop without categories, or one category's page. Holds what was rendered: the shop, category, page, catalog generation and, per slot,
- * the action with the entry id and the price the viewer saw. A click resolves through {@link #action(int)}, never
- * through the clicked item. Main thread only.
+ * A shop's item menu (spec 2.1 §2.3): a shop without categories, or one category's page. Holds what was rendered:
+ * the shop, category, page, catalog generation and, per slot, the action with the entry id and the price the viewer
+ * saw. A click resolves through {@link #action(int)}, never through the clicked item. Main thread only.
  */
 public final class ShopMenuHolder extends BaseMenuHolder {
 

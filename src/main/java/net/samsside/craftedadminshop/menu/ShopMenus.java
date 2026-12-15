@@ -126,7 +126,7 @@ public final class ShopMenus implements ShopOpener {
 
     /** True when the shop opens on a category picker: it has two or more categories. */
     static boolean hasPicker(Shop shop) {
-        return shop.categories().size() >= 2;
+        return ShopRoute.hasPicker(shop);
     }
 
     /**
@@ -231,12 +231,11 @@ public final class ShopMenus implements ShopOpener {
     }
 
     private BaseMenuHolder showShop(Player player, Shop s, String categoryId, int page, BaseMenuHolder reuse) {
-        boolean known = s.category(categoryId).isPresent();
-        if (hasPicker(s) && !known) {
+        Optional<String> category = ShopRoute.of(s, categoryId);
+        if (category.isEmpty()) {
             return picker.show(player, s, reuse instanceof PickerMenuHolder p ? p : null);
         }
-        String category = s.categories().isEmpty() ? "" : known ? categoryId : s.categories().get(0).id();
-        return shop.show(player, s, category, page, reuse instanceof ShopMenuHolder h ? h : null);
+        return shop.show(player, s, category.get(), page, reuse instanceof ShopMenuHolder h ? h : null);
     }
 
     /** The viewer's balance of the shop's currency, coloured with its icon; empty when the currency is gone. */
@@ -317,13 +316,14 @@ public final class ShopMenus implements ShopOpener {
         if (holder == null) {
             return;
         }
-        String categoryId = holder instanceof ShopMenuHolder s ? s.categoryId() : "";
-        int page = holder instanceof ShopMenuHolder s ? s.page() : 0;
+        // only to choose the currencies to load: the redraw reads the page when the load is back (Next may have
+        // moved the same holder on meanwhile, and redrawing the old page would remap the buy slots under the player)
+        String loadCategory = holder instanceof ShopMenuHolder s ? s.categoryId() : "";
         Optional<CurrencyDef> currency = d.settings().get().currency(target.currencyId());
         Set<CurrencyDef> wanted = new LinkedHashSet<>();
         currency.ifPresent(wanted::add);
         if (holder instanceof ShopMenuHolder) {
-            for (Entry entry : target.entriesIn(categoryId)) {
+            for (Entry entry : target.entriesIn(loadCategory)) {
                 d.settings().get().currency(entry.currencyId()).ifPresent(wanted::add);
             }
         }
@@ -339,6 +339,8 @@ public final class ShopMenus implements ShopOpener {
         CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0]))
                 .whenComplete((ignored, error) -> runSync(() -> {
                     if (player.isOnline() && openHolder(player) == holder) {
+                        String categoryId = holder instanceof ShopMenuHolder s ? s.categoryId() : "";
+                        int page = holder instanceof ShopMenuHolder s ? s.page() : 0;
                         showShop(player, target.id(), categoryId, page, holder);
                     }
                 }));

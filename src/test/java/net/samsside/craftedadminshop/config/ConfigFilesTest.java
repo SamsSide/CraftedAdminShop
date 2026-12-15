@@ -163,4 +163,29 @@ class ConfigFilesTest {
         assertEquals(2, now.getInt("config-version"));
         assertTrue(now.isSet("picker.icons.category.name"), "the merge added the new picker section");
     }
+
+    @Test
+    void aMenusFileThatCouldNotBeUpgradedIsNeverMergedOver() throws Exception {
+        String v1 = ConfigMerger.bundledText(ConfigMigration.MENUS_V1_DEFAULT);
+        Files.writeString(dir.resolve("menus.yml"), v1);
+        // a read-only folder: the file still reads, but the menus-v1.yml.bak copy (and any save) fails
+        assertTrue(dir.toFile().setWritable(false));
+        try {
+            ConfigFiles.LoadException failure = assertThrows(ConfigFiles.LoadException.class,
+                    () -> ConfigFiles.load(dir.toFile(), LOG));
+            assertTrue(failure.getMessage().contains("menus.yml"), failure.getMessage());
+        } finally {
+            assertTrue(dir.toFile().setWritable(true));
+        }
+        assertEquals(v1, Files.readString(dir.resolve("menus.yml")), "left exactly as it was, still version 1");
+    }
+
+    @Test
+    void pendingListsOnlyOldVersions() throws Exception {
+        Files.writeString(dir.resolve("menus.yml"), "config-version: 1\n");
+        Files.writeString(dir.resolve("messages.yml"), "config-version: 2\n");
+        Files.writeString(dir.resolve("config.yml"), "broken: [\n");
+
+        assertEquals(java.util.List.of("menus.yml"), ConfigMigration.pending(dir.toFile()));
+    }
 }

@@ -48,8 +48,7 @@ final class PickerMenu {
             menus.warnOnce("picker:" + shop.id(), "Shop " + shop.id() + " has " + categories.size()
                     + " categories; the picker shows the first " + PickerLayout.MAX_CATEGORIES + ".");
         }
-        int configuredInfo = spec.slots().getOrDefault("info", DEFAULT_INFO_SLOT);
-        PickerLayout layout = PickerLayout.of(categories.size(), configuredInfo);
+        PickerLayout layout = PickerLayout.of(categories.size());
         int size = layout.rows() * 9;
 
         Component shopTitle = TextUtil.render(PlaceholderText.apply(player, shop.title()));

@@ -9,24 +9,23 @@ class PickerLayoutTest {
 
     @Test
     void cosmeticShopSevenCategoriesLikeTheOldMenu() {
-        PickerLayout layout = PickerLayout.of(7, 4);
+        PickerLayout layout = PickerLayout.of(7);
 
         assertEquals(3, layout.rows());
         assertEquals(List.of(10, 11, 12, 13, 14, 15, 16), layout.categorySlots());
-        assertEquals(4, layout.infoSlot());
         assertEquals(22, layout.closeSlot());
     }
 
     @Test
     void fewCategoriesAreCentred() {
-        assertEquals(List.of(12, 14), PickerLayout.of(2, 4).categorySlots());
-        assertEquals(List.of(12, 13, 14), PickerLayout.of(3, 4).categorySlots());
-        assertEquals(List.of(10, 11, 12, 14, 15, 16), PickerLayout.of(6, 4).categorySlots());
+        assertEquals(List.of(12, 14), PickerLayout.of(2).categorySlots());
+        assertEquals(List.of(12, 13, 14), PickerLayout.of(3).categorySlots());
+        assertEquals(List.of(10, 11, 12, 14, 15, 16), PickerLayout.of(6).categorySlots());
     }
 
     @Test
     void moreThanOneRowFillsWholeRowsThenCentresTheLast() {
-        PickerLayout layout = PickerLayout.of(10, 4);
+        PickerLayout layout = PickerLayout.of(10);
 
         assertEquals(4, layout.rows());
         assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 21, 22, 23), layout.categorySlots());
@@ -35,7 +34,7 @@ class PickerLayoutTest {
 
     @Test
     void cappedAtFourRows() {
-        PickerLayout layout = PickerLayout.of(40, 4);
+        PickerLayout layout = PickerLayout.of(40);
 
         assertEquals(6, layout.rows());
         assertEquals(PickerLayout.MAX_CATEGORIES, layout.categorySlots().size());
