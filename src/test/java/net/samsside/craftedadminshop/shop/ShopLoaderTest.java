@@ -119,6 +119,7 @@ class ShopLoaderTest {
         write(dir, "b.yml", "layout: centred\n" + shop(entry("x", "")));
         write(dir, "c.yml", "layout: Centered\n" + shop(entry("x", "")));
         write(dir, "d.yml", "layout: sideways\n" + shop(entry("x", "")));
+        write(dir, "e.yml", "layout: [centred]\n" + shop(entry("x", "")));
 
         LoadReport report = load();
 
@@ -127,7 +128,9 @@ class ShopLoaderTest {
         assertTrue(report.shops().get("b").centred());
         assertTrue(report.shops().get("c").centred());
         assertFalse(report.shops().get("d").centred());
-        assertEquals(List.of("Shop d: layout 'sideways' must be list or centred; using list."), report.warnings());
+        assertFalse(report.shops().get("e").centred(), "a non-text layout still loads the shop");
+        assertEquals(List.of("Shop d: layout 'sideways' must be list or centred; using list.",
+                "Shop e: layout '(not a word)' must be list or centred; using list."), report.warnings());
     }
 
     @Test

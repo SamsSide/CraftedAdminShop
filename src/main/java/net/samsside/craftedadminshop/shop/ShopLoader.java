@@ -187,10 +187,13 @@ public final class ShopLoader {
         }
         long confirmAt = whole(yaml.get("confirm-at"), "confirm-at", 0, 0, MAX_PRICE);
         boolean enabled = bool(yaml, "enabled", true);
-        String layout = text(yaml, "layout", "list", 16).trim().toLowerCase(Locale.ROOT);
+        // optional and only cosmetic: anything but list/centred warns and uses list, never skips the shop
+        Object layoutRaw = yaml.get("layout", "list");
+        String layout = layoutRaw instanceof String str ? str.trim().toLowerCase(Locale.ROOT) : "";
         boolean centred = layout.equals("centred") || layout.equals("centered");
         if (!centred && !layout.equals("list")) {
-            warnings.add("Shop " + id + ": layout '" + layout + "' must be list or centred; using list.");
+            String shown = layoutRaw instanceof String str && str.length() <= 32 ? str.trim() : "(not a word)";
+            warnings.add("Shop " + id + ": layout '" + shown + "' must be list or centred; using list.");
         }
 
         List<Category> categories = parseCategories(id, yaml, warnings);
